@@ -1,20 +1,20 @@
-# Security
+# Seguridad
 
-## Report a problem
+## Avisar de un problema
 
-Please do not open a public issue. Use **Security, Report a vulnerability** in this repository. Never send real keys, labels or customer data.
+No abras un issue público. Usa **Security, Report a vulnerability** en este repositorio. No envíes nunca claves, etiquetas ni datos de clientes reales.
 
-## What the app protects
+## Qué protege la app
 
-- **Your keys.** They are saved in `~/.order-to-label/.env`, never in this folder. The page can learn that a secret is saved, but not read it. Shopify's own tool keeps its login.
-- **Your money.** A record is saved before Correos is asked, so a lost answer never makes a second shipment by itself.
-- **Your customers.** Records do not hold names or addresses. Labels do, and they are deleted 30 days after the order is finished, the next time you open the app.
-- **The local page.** It listens on `127.0.0.1` only. Every request that reads orders or changes something needs the right host, the right origin and a key that is new each time. The page loads nothing from the internet.
-- **Downloads.** Node.js is checked against its published SHA-256. Shopify's tool has a fixed version and comes from npm.
+- **Tus claves.** Se guardan en `~/.order-to-label/.env`, nunca en esta carpeta. La página puede saber que hay un secreto guardado, pero no leerlo. La herramienta de Shopify guarda su propia sesión.
+- **Tu dinero.** Se guarda una ficha antes de preguntar a Correos, así que una respuesta perdida nunca crea un segundo envío por su cuenta.
+- **Tus clientes.** Las fichas no guardan nombres ni direcciones. Las etiquetas sí, y se borran 30 días después de terminar el pedido, la próxima vez que abres la app.
+- **La página local.** Solo escucha en `127.0.0.1`. Cada petición que lee pedidos o cambia algo necesita el host correcto, el origen correcto y una clave que es nueva cada vez. La página no carga nada de internet.
+- **Las descargas.** Node.js se compara con su SHA-256 publicado. La herramienta de Shopify tiene una versión fija y viene de npm.
 
-## What it cannot protect
+## Qué no puede proteger
 
-- A program that runs as your user can read your files, also these ones.
-- On Linux, another user of the same computer could see the key of the page while the browser opens.
-- If you close the app but leave its browser tab open, another user of the same computer could start a program on the same port and receive what you type there. Close the tab too. The Mac app has its own window, so it does not have this problem.
-- Your browser history and the terminal hold the address of the page. Its key stops working when you close the app.
+- Un programa que se ejecuta con tu usuario puede leer tus archivos, también estos.
+- En Linux, otro usuario del mismo ordenador podría ver la clave de la página mientras se abre el navegador.
+- Si cierras la app y dejas abierta su pestaña, otro usuario del mismo ordenador podría arrancar un programa en el mismo puerto y recibir lo que escribas ahí. Cierra también la pestaña. La app de Mac tiene su propia ventana y no tiene este problema.
+- El historial del navegador y la terminal guardan la dirección de la página. Su clave deja de servir al cerrar la app.

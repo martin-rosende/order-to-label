@@ -5,7 +5,7 @@ import time
 
 from app.address import PROVINCES, clean_parcel, content_of, item_name, order_problems, parcel_from_order, parcel_problems
 from app.net import Stop
-from app.shipping import LATE, LOCK, address_mark, resolve, ship
+from app.shipping import LATE, LOCK, address_mark, resolve, ship, void
 
 
 class Desk:
@@ -20,7 +20,7 @@ class Desk:
         self.item_grams = item_grams
         self.seen = {}
         self.actions = {"/api/orders": self.orders, "/api/check": self.check, "/api/connect": self.connect,
-                        "/api/ship": self.ship, "/api/resolve": self.resolve, "/api/label": self.label,
+                        "/api/ship": self.ship, "/api/void": self.void, "/api/resolve": self.resolve, "/api/label": self.label,
                         "/api/labels": self.labels, "/api/cancel": self.cancel}
 
     def connect(self, _):
@@ -69,9 +69,9 @@ class Desk:
                 "moved": bool(record) and record.get("address") not in (None, address_mark(order)),
                 "problems": order_problems(order) + parcel_problems(parcel),
             })
-        today = [r for r in records.values() if r["state"] == "done" and time.time() - r["time"] < 86400]
+        month = [r for r in records.values() if r["state"] == "done" and time.time() - r["time"] < 30 * 86400]
         return {"demo": self.demo, "wait": self.wait, "more": more, "provinces": PROVINCES, "orders": rows,
-                "today": sorted(today, key=lambda r: -r["time"])}
+                "month": sorted(month, key=lambda r: -r["time"])}
 
     def check(self, body):
         order = self.seen.get(str(body.get("id")))
@@ -94,7 +94,7 @@ class Desk:
         if not isinstance(ids, list) or len(ids) > 50:
             raise Stop("no_label")
         records = [self.store.read(str(order_id)) for order_id in ids]
-        codes = [record["code"] for record in records if record and record["code"]]
+        codes = [record["code"] for record in records if record and record["state"] in ("labelled", "done")]
         if not codes or len(codes) != len(ids):
             raise Stop("no_label")
         try:
@@ -117,6 +117,11 @@ class Desk:
             if body.get("weighed") is True and order and content_of(order):
                 self.store.learn_weight(content_of(order), parcel["grams"])
             return {"record": record}
+
+    def void(self, body):
+        with self.lock:
+            void(str(body.get("id")), body.get("attempt"), self.shopify, self.correos, self.store)
+        return {}
 
     def resolve(self, body):
         # The code must be sent, even as null. A missing one must never mean "it is not there".

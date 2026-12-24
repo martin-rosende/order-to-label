@@ -24,7 +24,7 @@ from app.demo import DemoCorreos, DemoShopify
 from app.desk import Desk
 from app.net import Stop
 from app.server import HOSTS, open_server
-from app.shipping import Store, packed, resolve, ship
+from app.shipping import Store, packed, resolve, ship, void
 from order_to_label import App
 
 SETTINGS = {
@@ -171,7 +171,7 @@ class ShippingTest(unittest.TestCase):
         self.assertEqual(self.ship()["state"], "done")
         self.assertEqual(self.ship()["code"], CODE)
         self.correos.register.assert_called_once()
-        self.assertEqual(self.shopify.order("1001")["fulfillments"], [{"status": "SUCCESS", "trackingInfo": [{"number": CODE}]}])
+        self.assertEqual(self.shopify.order("1001")["fulfillments"], [{"id": CODE, "status": "SUCCESS", "trackingInfo": [{"number": CODE}]}])
 
     def test_no_answer_never_repeats(self):
         for answer in (TimeoutError(), KeyError("shipments"), Stop("unexpected"), "bad"):
@@ -249,6 +249,46 @@ class ShippingTest(unittest.TestCase):
             self.assertEqual(caught.exception.code, "busy")
         self.correos.register.assert_called_once()
 
+    def void(self, attempt=None):
+        return void("1001", attempt or self.attempt("1001"), self.shopify, self.correos, self.store)
+
+    def test_void(self):
+        self.ship()
+        self.assertRaises(Stop, self.void, "old tab")
+        self.correos.void.assert_not_called()
+        self.correos.void.side_effect = [Stop("void_failed"), Stop("void_unknown"), Stop("void_failed"), Stop("void_unknown"), None]
+        for expected in ("done", "voiding", "done", "voiding"):
+            self.assertRaises(Stop, self.void)
+            self.assertEqual(self.store.read("1001")["state"], expected)
+        self.fails("busy")  # the label may be cancelled already
+        self.correos.login.side_effect = Stop("login_failed")
+        self.assertRaises(Stop, self.void)
+        self.assertEqual(self.store.read("1001")["state"], "voiding")  # a bad login proves nothing about before
+        self.correos.login.side_effect = None
+        with mock.patch.object(self.shopify, "remove_tracking", side_effect=Stop("untrack_failed")):
+            self.assertRaises(Stop, self.void)
+        self.assertEqual(self.store.read("1001")["state"], "voided")
+        self.fails("busy")  # not again until Shopify knows it
+        desk = Desk(self.shopify, self.correos, self.store, False, "shop")
+        self.assertRaises(Stop, desk.label, {"id": "1001"})
+        self.assertRaises(Stop, desk.labels, {"ids": ["1001"]})
+        self.assertEqual(desk.void({"id": "1001", "attempt": self.attempt("1001")}), {})
+        self.assertEqual(self.correos.void.call_count, 5)  # Correos is not asked again
+        self.assertIsNone(self.store.read("1001"))
+        self.assertFalse(self.store.path("1001", "pdf").exists())
+        self.correos.register.return_value = CODE[:-1] + "2"
+        self.assertEqual(self.ship()["code"], CODE[:-1] + "2")
+        self.assertEqual([sent["status"] for sent in self.shopify.order("1001")["fulfillments"]], ["CANCELLED", "SUCCESS"])
+
+    def test_void_needs_a_sure_code(self):
+        self.correos.register.side_effect = TimeoutError
+        self.fails("no_answer")
+        self.assertRaises(Stop, self.void)
+        # A typed code may be of another customer until the user has seen the label.
+        resolve("1001", CODE, self.attempt("1001"), self.correos, self.store)
+        self.assertRaises(Stop, self.void)
+        self.correos.void.assert_not_called()
+
     def test_damaged_record_blocks(self):
         self.store.path("1001", "json").write_text("")
         self.fails("no_answer")
@@ -324,6 +364,22 @@ class ServicesTest(unittest.TestCase):
             with self.subTest(status), mock.patch.object(correos, "post", return_value=(status, body)):
                 self.assertRaises(expected, client.register, "1001", parcel)
 
+    def test_correos_void(self):
+        client = correos.Correos(SETTINGS)
+        good, bad, gone = (200, {"errors": []}), (200, {"errors": [{"errorCode": 7005, "description": "x"}]}), TimeoutError()
+        state = lambda value, code=CODE: (200, {"shipments": [{"packageCode": code, "isPackageCancelled": value}]})
+        # What Correos says when we look decides, not the answer to the first call.
+        for answers, expected in (((good, state("true")), None), ((bad, state("true")), None), ((gone, state("true")), None),
+                                  ((bad, state("false")), "void_failed"), ((gone, state("false")), "void_unknown"), ((good, state("false")), "void_unknown"), ((good, gone), "void_unknown"),
+                                  ((good, state(None)), "void_unknown"), ((good, state("true", "other")), "void_unknown"), ((good, (404, {})), "void_unknown"),
+                                  ((good, (504, None)), "void_unknown")):
+            with self.subTest(answers), mock.patch.object(correos, "post", side_effect=answers):
+                try:
+                    found = client.void(CODE)
+                except Stop as stop:
+                    found = stop.code
+                self.assertEqual(found, expected)
+
     def test_shopify_tool(self):
         client = shopify.Shopify("shopify", "example.myshopify.com")
         order = DemoShopify().order("1001")
@@ -343,6 +399,16 @@ class ServicesTest(unittest.TestCase):
             run.assert_not_called()
             client.add_tracking({**order, "fulfillments": [{"status": "FAILURE", "trackingInfo": [{"number": CODE}]}]}, packed(order), CODE, True)
             run.assert_called_once()
+        sent = {**order, "fulfillments": [{"id": "f1", "status": "SUCCESS", "trackingInfo": [{"number": CODE}]}]}
+        for errors, fulfillment in (([], {"id": "f1"}), ([{"message": "no"}], None)):
+            with answer(0, json.dumps({"data": {"fulfillmentCancel": {"fulfillment": fulfillment, "userErrors": errors}}})) as run:
+                client.remove_tracking(sent, "another code")
+                run.assert_not_called()
+                if errors:
+                    self.assertRaises(Stop, client.remove_tracking, sent, CODE)
+                else:
+                    client.remove_tracking(sent, CODE)
+                run.assert_called_once()
         for result, expected in (((1, "", '{"error":{"nextSteps":["Run shopify store auth"]}}'), "shopify_login"),
                                  ((1, "", '{"error":{"message":"down"}}'), "shopify_failed"),
                                  ((0, "not json"), "shopify_failed"), ((0, '{"data":{"order":null}}'), "shopify_failed"),
@@ -513,7 +579,7 @@ class DeskTest(unittest.TestCase):
         for path, body in (("/api/label", {"id": "1002"}), ("/api/label", {"id": "../x"}), ("/api/labels", {}), ("/api/labels", {"ids": ["1002"]}), ("/api/labels", {"ids": ["1001", "1002"]}), ("/api/labels", {"ids": ["1001"] * 51})):
             self.assertEqual(self.ask("POST", path, self.good, body)[0], 409)
         after = json.loads(self.ask("POST", "/api/orders", self.good, {})[1])
-        self.assertEqual((len(after["orders"]), after["today"][0]["name"]), (6, "#1001"))
+        self.assertEqual((len(after["orders"]), after["month"][0]["name"]), (6, "#1001"))
 
     def test_several_labels_in_one_file(self):
         for order in json.loads(self.ask("POST", "/api/orders", self.good, {})[1])["orders"][:3]:
@@ -601,12 +667,12 @@ class DeskTest(unittest.TestCase):
             self.assertEqual((end.exception.code, output.getvalue()), (3, link + "\n"))
             # Somebody who asks for the demo must never get the real orders.
             with mock.patch.object(sys, "argv", ["x", "--demo"]), mock.patch("webbrowser.open") as browser:
-                with self.assertRaisesRegex(SystemExit, "already open"):
+                with self.assertRaisesRegex(SystemExit, "ya está abierto"):
                     order_to_label.main()
                 browser.assert_not_called()
             # After a crash the old link stays, and another program may be using the port.
             (self.app.home / "link").write_text(f"http://{HOSTS[0]}/?key=old")
-            with self.assertRaisesRegex(SystemExit, "Another program"):
+            with self.assertRaisesRegex(SystemExit, "Otro programa"):
                 order_to_label.main()
 
     def test_quit_does_not_wait_for_idle_connections(self):
