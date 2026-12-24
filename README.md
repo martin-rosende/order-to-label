@@ -12,7 +12,7 @@ python3 order_to_label.py --demo
 
 The demo has seven made-up orders. One postcode is wrong, one street has no number, one needs customs papers, and one shipment gets no answer from Correos.
 
-> Status: the demo and the tests work. The Correos and Shopify connections are written but not yet tested by this tool on a real order.
+> Status: the demo and the tests work. Reading real orders from Shopify works, also on the Basic plan. Making a real Correos label and adding tracking are written but not yet tested by this tool on a real order.
 
 Unofficial project, not affiliated with Correos or Shopify.
 
@@ -20,19 +20,18 @@ Unofficial project, not affiliated with Correos or Shopify.
 
 - **Checks every address before you pay.** The first two digits of a Spanish postcode are the province. If they do not match the order, you see it.
 - **Splits the address for you.** Correos wants street, number and floor apart. You review the result and can change any field.
+- **Fills in the weight.** If Shopify has no weight, it uses your usual weight per item and marks it as estimated.
 - **Makes one label or all the ready ones.** You always see what will be sent before you confirm.
 - **Adds tracking to Shopify.** Shopify can email the customer.
 - **Speaks Spanish and English.**
 
 ## Use it with your shop
 
-You need a Correos contract with API access, and a Shopify shop.
+You need a Correos contract with API access, a Shopify shop on any plan, and [Node.js](https://nodejs.org) for Shopify's official tool.
 
-1. In the Shopify Dev Dashboard, create an app for your own shop with the scopes `read_orders` and `write_merchant_managed_fulfillment_orders`. In its settings, ask for access to customer name, address, email and phone. Install it.
-2. Run `python3 order_to_label.py setup`. It asks for your keys and tests both logins. It creates nothing.
-3. Run `python3 order_to_label.py`.
-
-**On the Shopify Basic plan,** Shopify hides customer names and addresses from your own apps. Copy the address from the order, paste it into the desk, and it fills in the fields.
+1. Run `python3 order_to_label.py setup`. It asks for your Correos keys and sender address, offers to install Shopify's tool, and opens Shopify so you can approve access. There is no Shopify app to create.
+2. Run `python3 order_to_label.py`. Your paid orders are there, with the address and weight filled in.
+3. Press **Create the ready labels** and confirm. Only orders with a problem need your attention.
 
 ## Why it is safe
 
@@ -41,7 +40,7 @@ You need a Correos contract with API access, and a Shopify shop.
 - **It checks the order again before paying.** If somebody shipped, changed or cancelled it, the tool stops.
 - **Your keys stay on your computer.** They are in `~/.order-to-label/.env`, outside this folder, and on Mac and Linux only your user can read them. There is no server in the middle.
 - **Other websites cannot use it.** The page answers only on your computer, with a new key each time it opens.
-- **It cannot change products, prices or customers.** The app has no permission for that.
+- **It cannot change products, prices or customers.** You approve two permissions: read orders, and add shipments to them.
 
 ## Limits
 
@@ -49,6 +48,7 @@ You need a Correos contract with API access, and a Shopify shop.
 - One parcel per order, up to 30 kg.
 - Use it on one computer. Two computers do not share their records.
 - It does not check that the street exists.
+- Shopify decides how long its login lasts. If it expires, the tool opens the login again when you start it.
 - Labels contain customer data and stay in `~/.order-to-label/shipments` until you delete them.
 
 ## How the code is organised

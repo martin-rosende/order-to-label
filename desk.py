@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from address import PROVINCES, clean_parcel, order_problems, parcel_from_order, parcel_from_text, parcel_problems
+from address import PROVINCES, clean_parcel, order_problems, parcel_from_order, parcel_problems
 from net import Stop
 from shipping import LATE, resolve, ship
 
@@ -21,10 +21,11 @@ PAGE = Path(__file__).with_name("desk.html")
 
 
 class Desk:
-    def __init__(self, shopify, correos, store, demo, store_name):
+    def __init__(self, shopify, correos, store, demo, store_name, item_grams=0):
         self.shopify, self.correos, self.store = shopify, correos, store
         self.demo = demo
         self.store_name = store_name
+        self.item_grams = item_grams
         self.key = secrets.token_urlsafe(32)
         self.lock = threading.Lock()
         self.seen = {}
@@ -44,7 +45,7 @@ class Desk:
                     orders.append(self.shopify.order(order_id))
                 except Stop:  # one order that cannot be read must not hide the rest
                     rows.append({"id": order_id, "name": record["name"], "updatedAt": "", "items": [],
-                                 "adminUrl": self.admin_url(order_id), "addressHidden": False,
+                                 "adminUrl": self.admin_url(order_id), "estimated": False,
                                  "parcel": clean_parcel({}), "record": record, "problems": []})
         for order in orders:
             order_id = order["id"].rsplit("/", 1)[1]
@@ -52,11 +53,11 @@ class Desk:
             if record and record["state"] == "done":
                 continue
             self.seen[order_id] = order
-            parcel = parcel_from_order(order)
+            parcel = parcel_from_order(order, self.item_grams)
             rows.append({
                 "id": order_id, "name": order["name"], "updatedAt": order["updatedAt"],
                 "adminUrl": self.admin_url(order_id),
-                "addressHidden": order.get("addressHidden", False),
+                "estimated": parcel["grams"] > 0 and not int(order["currentTotalWeight"] or 0),
                 "items": [{"title": " · ".join(filter(None, (item["title"], item["variantTitle"]))),
                            "quantity": item["currentQuantity"]}
                           for item in order["lineItems"]["nodes"] if item["currentQuantity"]],
@@ -70,9 +71,6 @@ class Desk:
     def check(self, body):
         order = self.seen.get(str(body.get("id")))
         return {"problems": (order_problems(order) if order else []) + parcel_problems(parcel_of(body))}
-
-    def paste(self, body):
-        return {"parcel": parcel_from_text(str(body.get("text") or "")[:2000])}
 
     def ship(self, body):
         with self.lock:
@@ -96,7 +94,7 @@ def parcel_of(body):
 
 
 def make_handler(desk):
-    actions = {"/api/orders": desk.orders, "/api/check": desk.check, "/api/paste": desk.paste,
+    actions = {"/api/orders": desk.orders, "/api/check": desk.check,
                "/api/ship": desk.ship, "/api/resolve": desk.resolve}
 
     class Handler(BaseHTTPRequestHandler):

@@ -75,8 +75,10 @@ def clean_parcel(raw):
     return parcel
 
 
-def parcel_from_order(order):
-    # Shopify sends null for empty fields, and for the whole address when it is hidden.
+def parcel_from_order(order, item_grams=0):
+    """item_grams is the weight of one item, used when Shopify has no weight for the order."""
+    items = sum(item["currentQuantity"] for item in order["lineItems"]["nodes"])
+    # Shopify sends null for empty fields.
     address = {key: (value or "").strip() for key, value in (order["shippingAddress"] or {}).items()}
     get = lambda key: address.get(key, "")
     street, number, complement = split_street(get("address1"), get("address2"))
@@ -87,38 +89,8 @@ def parcel_from_order(order):
         "street": street, "number": number, "complement": complement,
         "postcode": get("zip"), "city": get("city"), "province": get("provinceCode"),
         "phone": get("phone"), "email": order["email"],
-        "grams": order["currentTotalWeight"], "service": "premium",
+        "grams": int(order["currentTotalWeight"] or 0) or items * item_grams, "service": "premium",
     })
-
-
-def parcel_from_text(text):
-    """Read an address copied from the Shopify order page, one part per line."""
-    lines = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
-    found = {}
-    for line in lines:
-        if re.fullmatch(r"\S+@\S+\.\S+", line):
-            found["email"] = line
-        elif re.fullmatch(r"[6-9][0-9]{8}", clean_phone(line)):
-            found["phone"] = line
-    lines = [line for line in lines if line not in found.values()]
-    for index in range(len(lines) - 1, 0, -1):
-        line = lines[index]
-        match = re.search(r"(?<!\d)([0-9]{5})(?!\d)", line)
-        if match:
-            found["postcode"] = match[1]
-            found["city"] = (line[:match.start()] + line[match.end():]).strip(" ,-")
-            found["province"] = province_of(match[1]) or ""
-            lines = lines[:index]
-            break
-    if lines:
-        found["name"], _, found["lastName"] = lines[0].partition(" ")
-    company = ""
-    if len(lines) > 2 and not find_number(lines[1]) and find_number(lines[2]):
-        company = lines.pop(1)
-    if len(lines) > 1:
-        found["street"], found["number"], found["complement"] = split_street(
-            lines[1], ", ".join([*lines[2:], company] if company else lines[2:]))
-    return found
 
 
 def problem(code, field=None, detail=""):
@@ -140,7 +112,7 @@ def order_problems(order):
     if any((f["deliveryMethod"] or {}).get("methodType") in ("PICK_UP", "LOCAL") for f in waiting):
         found.append(problem("pickup"))
     address = order["shippingAddress"]
-    if not address and not order.get("addressHidden"):
+    if not address:
         found.append(problem("no_address"))
     if address and address["countryCodeV2"] not in ("ES", None):
         found.append(problem("country", detail=address["countryCodeV2"]))
