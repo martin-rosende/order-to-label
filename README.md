@@ -28,15 +28,25 @@ Así que aprendí cómo funcionan Shopify y Correos por dentro y monté esto. A 
 
 Sigo aprendiendo. **Si algo falla, no se entiende o echas algo en falta, [dímelo](https://github.com/martin-rosende/order-to-label/issues).** No hace falta saber programar: entra en GitHub, que es gratis, y cuéntame qué hiciste y qué viste. No pongas nunca claves ni datos de clientes. Y si te sirve, también me encantará saberlo.
 
+## ¿Y la app oficial de Correos?
+
+Existe, es gratis y también usa tu contrato: [Correos Ecommerce](https://apps.shopify.com/correos-ecommerce?locale=es). Si no tienes contrato, mira Shopify Shipping, Sendcloud o Packlink. **Si alguna te funciona bien, quédate con ella.**
+
+Esta es para quien quiere algo pequeño que hace una sola cosa, enseña cada dirección antes de pagar y no manda los datos de sus clientes a nadie más que a Shopify y Correos.
+
 ## Pruébalo en un minuto
 
-En la demo nada es real, así que toca todo lo que quieras. Solo necesitas [Python](https://www.python.org/downloads/) 3.9 o posterior: ni cuenta ni claves. Pulsa el botón verde **Code**, luego **Download ZIP**, y descomprímelo. Abre Terminal en esa carpeta (o Símbolo del sistema en Windows) y escribe:
+**En un Mac con chip de Apple** (M1 o posterior, macOS 13 o posterior), [descarga la app](https://github.com/martin-rosende/order-to-label/releases/latest/download/order-to-label-mac.zip) y descomprímela. No necesitas nada más. La primera vez el Mac te avisará, porque la app no está firmada con una cuenta de Apple: cierra el aviso, ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa **Abrir igualmente**. La introducción te lleva a la demo.
+
+**En Windows, Linux u otro Mac,** solo necesitas [Python](https://www.python.org/downloads/) 3.9 o posterior. Pulsa el botón verde **Code**, luego **Download ZIP**, y descomprímelo. Abre Terminal en esa carpeta (o Símbolo del sistema en Windows) y escribe:
 
 ```
 python3 order_to_label.py --demo
 ```
 
-En Windows, escribe `py` en vez de `python3`. La demo tiene siete pedidos inventados con problemas de verdad: una provincia que no cuadra con el código postal, una calle sin número, una aduana y un envío al que Correos nunca responde.
+En Windows, escribe `py` en vez de `python3`.
+
+En la demo nada es real y no pide cuenta ni claves, así que toca todo lo que quieras. Tiene siete pedidos inventados con problemas de verdad: una provincia que no cuadra con el código postal, una calle sin número, una aduana y un envío al que Correos nunca responde.
 
 ## Qué hace por ti
 
@@ -92,7 +102,7 @@ Más detalles en [SECURITY.md](SECURITY.md).
 
 Necesitas una tienda Shopify, con cualquier plan, y un contrato de Correos con acceso a su API. Si no sabes si lo tienes, pregunta a Correos.
 
-1. **Ábrela.** Doble clic en `Abrir order-to-label.command` en Mac o en `Abrir order-to-label.bat` en Windows. En Linux, escribe `python3 order_to_label.py`.
+1. **Ábrela.** Abre la app de Mac o, si has descargado el código, haz doble clic en `Abrir order-to-label.command` en Mac o en `Abrir order-to-label.bat` en Windows. En Linux, escribe `python3 order_to_label.py`.
 2. **Conecta tu tienda.** Escribe tu web y aprueba el acceso en Shopify. No tienes que crear ninguna app de Shopify.
 3. **Pega tus claves de Correos** y los números de tu contrato. Revisa el remitente, porque sale en las etiquetas.
 
