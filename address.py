@@ -86,10 +86,16 @@ def item_name(item):
     return ", ".join(filter(None, (item["title"], item["variantTitle"])))
 
 
-def parcel_from_order(order, item_grams=0, weights={}):
-    """Used when Shopify has no weight for the order: weights has the grams of the items the user
-    weighed before, by name, and item_grams is for the rest."""
-    guess = sum(item["currentQuantity"] * weights.get(item_name(item), item_grams) for item in order["lineItems"]["nodes"])
+def content_of(order):
+    """A name for what is in the box, like "2 x Mug, Blue (SKU1)", or None if there are different items."""
+    items = [item for item in order["lineItems"]["nodes"] if item["currentQuantity"]]
+    return f"{items[0]['currentQuantity']} x {item_name(items[0])} ({items[0]['sku'] or ''})" if len(items) == 1 else None
+
+
+def parcel_from_order(order, item_grams=0, weights=None):
+    """Used when Shopify has no weight for the order: weights has the parcels that the user weighed
+    before, by content, and item_grams is the weight of one item for the rest."""
+    guess = (weights or {}).get(content_of(order)) or item_grams * sum(item["currentQuantity"] for item in order["lineItems"]["nodes"])
     # Shopify sends null for empty fields.
     address = {key: (value or "").strip() for key, value in (order["shippingAddress"] or {}).items()}
     get = lambda key: address.get(key, "")

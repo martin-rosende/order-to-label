@@ -26,7 +26,7 @@ const T = {
     more: "Solo se ven los 50 pedidos más antiguos. Envía estos y actualiza.", today: "Enviados en las últimas 24 h", open: "Abrir etiqueta", openAll: n => `Abrir las ${n} etiquetas juntas`, print: "Abrir para imprimir", opening: "Abriendo…",
     name: "Nombre", lastName: "Apellidos", street: "Calle", number: "Número", complement: "Piso, puerta y otros datos", postcode: "Código postal",
     city: "Ciudad", province: "Provincia", phone: "Teléfono", email: "Email", grams: "Peso en gramos", guess: "peso estimado", service: "Servicio",
-    premium: "Paq Premium", standard: "Paq Estándar", pack: "Para meter en la caja", note: "Nota del pedido", useProvince: p => `Cambiar la provincia a ${p}`, notify: "Que Shopify avise al cliente por email",
+    premium: "Paq Premium", standard: "Paq Estándar", pack: "Para meter en la caja", note: "Nota del pedido", chosen: s => `El cliente eligió: ${s}`, useProvince: p => `Cambiar la provincia a ${p}`, notify: "Que Shopify avise al cliente por email",
     seeOrder: "Ver pedido en Shopify",
     route: (d, p) => `${d} es ${p}. Todo cuadra.`, blank: "El código de barras sale al crear la etiqueta.", edit: "Cambiar datos", fixTitle: "Corrige esto y sigue", editTitle: "Datos del envío", routeBad: (d, p, o) => `${d} es ${p}, pero el pedido dice ${o || "otra cosa"}.`, routeCustoms: (d, p) => `${d} es ${p}. Pasa por aduana.`, routeNone: "Escribe un código postal español de 5 cifras.",
     create: "Crear etiqueta", sure: "¿Crear este envío?", sureAll: n => `¿Crear ${n} envíos?`, real: "Se creará un envío real en Correos, con cargo a tu contrato.", fake: "Es una demo. No se crea ni se paga nada.",
@@ -52,7 +52,7 @@ const T = {
     more: "Only the 50 oldest orders are shown. Ship these, then refresh.", today: "Shipped in the last 24 h", open: "Open label", openAll: n => `Open the ${n} labels together`, print: "Open to print", opening: "Opening…",
     name: "Name", lastName: "Last name", street: "Street", number: "Number", complement: "Floor, door and other details", postcode: "Postcode",
     city: "City", province: "Province", phone: "Phone", email: "Email", grams: "Weight in grams", guess: "estimated weight", service: "Service",
-    premium: "Paq Premium", standard: "Paq Estándar", pack: "To put in the box", note: "Order note", useProvince: p => `Change the province to ${p}`, notify: "Let Shopify email the customer",
+    premium: "Paq Premium", standard: "Paq Estándar", pack: "To put in the box", note: "Order note", chosen: s => `The customer chose: ${s}`, useProvince: p => `Change the province to ${p}`, notify: "Let Shopify email the customer",
     seeOrder: "See order in Shopify",
     route: (d, p) => `${d} is ${p}. It all matches.`, blank: "The barcode appears when you create the label.", edit: "Change details", fixTitle: "Fix this to continue", editTitle: "Shipment details", routeBad: (d, p, o) => `${d} is ${p}, but the order says ${o || "something else"}.`, routeCustoms: (d, p) => `${d} is ${p}. It goes through customs.`, routeNone: "Type a Spanish postcode with 5 digits.",
     create: "Create label", sure: "Create this shipment?", sureAll: n => `Create ${n} shipments?`, real: "This creates a real Correos shipment, charged to your contract.", fake: "This is a demo. Nothing is created or paid.",
@@ -257,7 +257,7 @@ const packing = order => el("div", {}, order.note ? el("div", { class: "from-ord
 function editor(order) {
   const parcel = order.parcel, off = !!busy;
   if (order.problems.some(p => p.field && p.code !== "customs")) order.editing = true;
-  const change = event => { const name = event.target.dataset.field; if (name === "grams") order.estimated = false; parcel[name] = event.target.value; drawLabel(order); check(order); };
+  const change = event => { const name = event.target.dataset.field; if (name === "grams") { order.weighed = order.weighed || order.estimated; order.estimated = false; } parcel[name] = event.target.value; drawLabel(order); check(order); };
   // Browsers ignore autocomplete="off" in addresses and offer the user's own one. This value stops them.
   const field = (name, size, props = {}, text = t[name]) => { const input = el("input", { "data-field": name, oninput: change, disabled: off, autocomplete: "one-time-code", ...props }); input.value = parcel[name] || ""; return el("label", { class: `field ${size}` }, text, input); };
   const province = el("select", { "data-field": "province", onchange: change, disabled: off, autocomplete: "one-time-code" }, el("option", { value: "" }, "-"),
@@ -272,15 +272,17 @@ function editor(order) {
     el("div", { class: "group" }, order.editing ? "" : button(t.edit, () => { order.editing = true; drawDetail(); $("detail").querySelector("input").focus(); }, "quiet", off),
       Object.assign(button(busy === "ship" ? t.working(...progress) : t.create, () => confirmShip([order]), "main big", true), { id: "create" })));
   const side = el("div", { class: "glass sheet side" }, packing(order),
-    el("div", {}, el("h2", {}, t.service), el("div", { class: "choice", role: "radiogroup", "aria-label": t.service }, service("premium"), service("standard"))),
+    el("div", {}, el("h2", {}, t.service), el("div", { class: "choice", role: "radiogroup", "aria-label": t.service }, service("premium"), service("standard")), order.chosen ? el("p", { class: "chosen" }, t.chosen(order.chosen)) : ""),
     parcel.email ? el("label", { class: "switch" }, t.notify, el("input", { type: "checkbox", role: "switch", checked: order.notify !== false, disabled: off, onchange: event => { order.notify = event.target.checked; } })) : "");
   return { below: order.editing ? el("div", { class: "glass form" }, ...form) : "", side, act };
 }
 
-// One click when only the province is wrong. If the city is the one of the order's province, the postcode is wrong.
+// One click when only the province is wrong. The city must agree with the postcode, because the postcode could be the wrong one.
+const CITIES = { "Álava": "Vitoria Vitoria-Gasteiz", "Illes Balears": "Palma Palma_de_Mallorca", "Cantabria": "Santander", "La Rioja": "Logroño", "Navarra": "Pamplona Iruña", "Asturias": "Oviedo Gijón",
+  "Gipuzkoa": "San_Sebastián Donostia Donostia-San_Sebastián", "Bizkaia": "Bilbao Bilbo", "A Coruña": "La_Coruña Coruña", "Girona": "Gerona", "Lleida": "Lérida", "Ourense": "Orense", "Castellón": "Castellón_de_la_Plana Castelló", "Alicante": "Alacant" };
 function rightProvince(order, p) {
-  const names = data.provinces, plain = text => (text || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase();
-  if (p.code !== "province_mismatch" || plain(order.parcel.city) === plain(names[order.parcel.province])) return "";
+  const names = data.provinces, plain = text => text.normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase();
+  if (p.code !== "province_mismatch" || ![p.detail, ...(CITIES[p.detail] || "").split(" ")].some(city => city && plain(city) === plain(order.parcel.city))) return "";
   return button(t.useProvince(p.detail), () => {
     const select = $("detail").querySelector("[data-field=province]");
     select.value = Object.keys(names).find(code => names[code] === p.detail); select.dispatchEvent(new Event("change")); select.focus();
@@ -333,7 +335,7 @@ async function shipAll(orders, shown = new Map()) {
   for (const [i, order] of orders.entries()) {
     current = order.id; progress = [i + 1, orders.length]; draw(); scrollTo({ top: 0 });
     try {
-      order.record = (await api("/api/ship", { id: order.id, updatedAt: order.updatedAt, parcel: shown.get(order.id) || order.parcel, notify: order.notify !== false && !!order.parcel.email, attempt: order.record?.attempt ?? null, moved: !!order.moved })).record;
+      order.record = (await api("/api/ship", { id: order.id, updatedAt: order.updatedAt, parcel: shown.get(order.id) || order.parcel, notify: order.notify !== false && !!order.parcel.email, attempt: order.record?.attempt ?? null, moved: !!order.moved, weighed: !!order.weighed })).record;
       fresh = order.id;
     } catch (problem) { failure = problem; if (problem.record) order.record = problem.record; if (problem.error === "address_changed") order.moved = true; break; }  // stop: the next one could fail the same way
   }

@@ -35,6 +35,7 @@ class DemoShopify:
                 "id": f"gid://shopify/Order/{order_id}",
                 "name": f"#{order_id}",
                 "note": "Es un regalo. No pongáis el precio, por favor." if i == 1 else None,
+                "shippingLine": {"title": "Envío estándar" if i % 2 else "Envío rápido"},
                 "updatedAt": f"2026-01-{i:02d}T10:00:00Z",
                 "cancelledAt": None,
                 "email": f"cliente{i}@example.com",
@@ -46,6 +47,7 @@ class DemoShopify:
                     "nodes": [{
                         "title": title,
                         "variantTitle": variant,
+                        "sku": f"DEMO-{i}",
                         "currentQuantity": quantity,
                     }]
                 },

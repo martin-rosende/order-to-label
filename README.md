@@ -18,11 +18,11 @@ Unofficial project, not affiliated with Correos or Shopify.
 
 ## What it does
 
-- **Checks every address before you pay.** The first two digits of a Spanish postcode are the province. If they do not match the order, you see it, and one click fixes a wrong province.
+- **Checks every address before you pay.** The first two digits of a Spanish postcode are the province. If they do not match the order, you see it, and one click fixes the province when the city agrees with the postcode.
 - **Splits the address for you.** Correos wants street, number and floor apart. You review the result and can change any field.
-- **Fills in the weight.** If Shopify has no weight, it uses your usual weight per item and marks it as estimated. If you correct it, it remembers the weight of that product.
+- **Fills in the weight.** If Shopify has no weight, it uses your usual weight per item and marks it as estimated. If you correct it, it remembers it for the next order with the same product and quantity.
 - **Makes one label or all the ready ones.** You always see what will be sent before you confirm. Then you open all the labels in one file and print them together.
-- **Shows what goes in each box.** You can tick the items while you pack, and you see the note of the order.
+- **Shows what goes in each box.** You can tick the items while you pack, and you see the note of the order and the shipping the customer chose.
 - **Looks for new orders by itself.** You can leave the page open all day.
 - **Adds tracking to Shopify.** Shopify can email the customer.
 - **Speaks Spanish and English.**
@@ -49,6 +49,21 @@ To change something later, press **Settings**. To see the intro again, press **H
 - **It tells you if the address changed after you paid.** The label has the old one, so you can decide before you finish.
 - **Other websites cannot use it.** The page answers only on your computer, with a new key each time it opens.
 - **It cannot change products, prices or customers.** You approve two permissions: read orders, and add shipments to them.
+
+## How it never pays twice
+
+Each order has one small record on disk. It is written before Correos is asked, and it only moves forward.
+
+```mermaid
+stateDiagram-v2
+    [*] --> sending: the record is saved, then Correos is asked
+    sending --> created: Correos gives a tracking code
+    created --> labelled: the PDF is saved
+    labelled --> done: Shopify has the code
+    sending --> [*]: Correos rejects the data, or you looked and it is not there
+```
+
+If the program closes at any point, the record says what is left to do. A simulation with 160,000 random actions (lost answers, crashes, a full disk, double clicks) made no second shipment and lost no tracking code.
 
 ## Limits
 
