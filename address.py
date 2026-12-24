@@ -82,9 +82,14 @@ def clean_parcel(raw):
     return parcel
 
 
-def parcel_from_order(order, item_grams=0):
-    """item_grams is the weight of one item, used when Shopify has no weight for the order."""
-    items = sum(item["currentQuantity"] for item in order["lineItems"]["nodes"])
+def item_name(item):
+    return ", ".join(filter(None, (item["title"], item["variantTitle"])))
+
+
+def parcel_from_order(order, item_grams=0, weights={}):
+    """Used when Shopify has no weight for the order: weights has the grams of the items the user
+    weighed before, by name, and item_grams is for the rest."""
+    guess = sum(item["currentQuantity"] * weights.get(item_name(item), item_grams) for item in order["lineItems"]["nodes"])
     # Shopify sends null for empty fields.
     address = {key: (value or "").strip() for key, value in (order["shippingAddress"] or {}).items()}
     get = lambda key: address.get(key, "")
@@ -96,7 +101,7 @@ def parcel_from_order(order, item_grams=0):
         "street": street, "number": number, "complement": complement,
         "postcode": get("zip"), "city": get("city"), "province": get("provinceCode"),
         "phone": get("phone"), "email": order["email"],
-        "grams": int(order["currentTotalWeight"] or 0) or items * item_grams, "service": "premium",
+        "grams": int(order["currentTotalWeight"] or 0) or guess, "service": "premium",
     })
 
 

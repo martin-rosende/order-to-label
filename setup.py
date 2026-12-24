@@ -154,8 +154,9 @@ def sender_from_shop(shop):
 
 def make_desk(settings, home):
     shop = settings["SHOPIFY_STORE"].split(".")[0]
-    return Desk(Shopify(find_cli(home), settings["SHOPIFY_STORE"]), Correos(settings),
-                Store(home / "shipments" / shop), False, shop, int(settings["ITEM_GRAMS"]))
+    store = Store(home / "shipments" / shop)
+    store.forget_labels()
+    return Desk(Shopify(find_cli(home), settings["SHOPIFY_STORE"]), Correos(settings), store, False, shop, int(settings["ITEM_GRAMS"]))
 
 
 class Setup:

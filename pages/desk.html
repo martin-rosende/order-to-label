@@ -26,7 +26,7 @@ const T = {
     more: "Solo se ven los 50 pedidos más antiguos. Envía estos y actualiza.", today: "Enviados en las últimas 24 h", open: "Abrir etiqueta", openAll: n => `Abrir las ${n} etiquetas juntas`, print: "Abrir para imprimir", opening: "Abriendo…",
     name: "Nombre", lastName: "Apellidos", street: "Calle", number: "Número", complement: "Piso, puerta y otros datos", postcode: "Código postal",
     city: "Ciudad", province: "Provincia", phone: "Teléfono", email: "Email", grams: "Peso en gramos", guess: "peso estimado", service: "Servicio",
-    premium: "Paq Premium", standard: "Paq Estándar", pack: "Para meter en la caja", notify: "Que Shopify avise al cliente por email",
+    premium: "Paq Premium", standard: "Paq Estándar", pack: "Para meter en la caja", note: "Nota del pedido", useProvince: p => `Cambiar la provincia a ${p}`, notify: "Que Shopify avise al cliente por email",
     seeOrder: "Ver pedido en Shopify",
     route: (d, p) => `${d} es ${p}. Todo cuadra.`, blank: "El código de barras sale al crear la etiqueta.", edit: "Cambiar datos", fixTitle: "Corrige esto y sigue", editTitle: "Datos del envío", routeBad: (d, p, o) => `${d} es ${p}, pero el pedido dice ${o || "otra cosa"}.`, routeCustoms: (d, p) => `${d} es ${p}. Pasa por aduana.`, routeNone: "Escribe un código postal español de 5 cifras.",
     create: "Crear etiqueta", sure: "¿Crear este envío?", sureAll: n => `¿Crear ${n} envíos?`, real: "Se creará un envío real en Correos, con cargo a tu contrato.", fake: "Es una demo. No se crea ni se paga nada.",
@@ -52,7 +52,7 @@ const T = {
     more: "Only the 50 oldest orders are shown. Ship these, then refresh.", today: "Shipped in the last 24 h", open: "Open label", openAll: n => `Open the ${n} labels together`, print: "Open to print", opening: "Opening…",
     name: "Name", lastName: "Last name", street: "Street", number: "Number", complement: "Floor, door and other details", postcode: "Postcode",
     city: "City", province: "Province", phone: "Phone", email: "Email", grams: "Weight in grams", guess: "estimated weight", service: "Service",
-    premium: "Paq Premium", standard: "Paq Estándar", pack: "To put in the box", notify: "Let Shopify email the customer",
+    premium: "Paq Premium", standard: "Paq Estándar", pack: "To put in the box", note: "Order note", useProvince: p => `Change the province to ${p}`, notify: "Let Shopify email the customer",
     seeOrder: "See order in Shopify",
     route: (d, p) => `${d} is ${p}. It all matches.`, blank: "The barcode appears when you create the label.", edit: "Change details", fixTitle: "Fix this to continue", editTitle: "Shipment details", routeBad: (d, p, o) => `${d} is ${p}, but the order says ${o || "something else"}.`, routeCustoms: (d, p) => `${d} is ${p}. It goes through customs.`, routeNone: "Type a Spanish postcode with 5 digits.",
     create: "Create label", sure: "Create this shipment?", sureAll: n => `Create ${n} shipments?`, real: "This creates a real Correos shipment, charged to your contract.", fake: "This is a demo. Nothing is created or paid.",
@@ -216,7 +216,7 @@ function drawDetail() {
   if (!data) return $("detail").replaceChildren(busy === "load" ? el("div", { class: "label blank", "aria-hidden": "true" }, ...["name", "line", "post", "code"].map(part => el("div", { class: `ghost ${part}` }))) : "");
   if (!order) return $("detail").replaceChildren(el("div", { class: "glass empty wide" }, el("h2", {}, t.empty), el("p", {}, t.emptyText)));
   const state = order.record?.state;
-  const { below = "", side = order.items.length ? el("div", { class: "glass sheet side" }, packing(order)) : "", act = "" } =
+  const { below = "", side = order.items.length || order.note ? el("div", { class: "glass sheet side" }, packing(order)) : "", act = "" } =
     state === "sending" ? { below: unknown(order) } : state === "done" ? { act: finished(order) } : state ? { act: halfway(order) } : editor(order);
   $("detail").replaceChildren(el("div", {}, el("article", { class: "label", id: "label" }), below), side, act);
   document.documentElement.dataset.mood = state === "done" ? "done" : state || order.problems.length ? "fix" : "ready";
@@ -252,7 +252,7 @@ function bars(code) {
   return svg;
 }
 
-const packing = order => el("div", {}, el("h2", {}, t.pack), ...order.items.map(item => el("label", { class: "tick packed" }, el("input", { type: "checkbox", checked: !!item.packed, onchange: event => { item.packed = event.target.checked; } }), el("span", {}, `${item.quantity} × ${item.title}`))));
+const packing = order => el("div", {}, order.note ? el("div", { class: "from-order" }, el("h2", {}, t.note), el("p", {}, order.note)) : "", el("h2", {}, t.pack), ...order.items.map(item => el("label", { class: "tick packed" }, el("input", { type: "checkbox", checked: !!item.packed, onchange: event => { item.packed = event.target.checked; } }), el("span", {}, `${item.quantity} × ${item.title}`))));
 
 function editor(order) {
   const parcel = order.parcel, off = !!busy;
@@ -277,10 +277,20 @@ function editor(order) {
   return { below: order.editing ? el("div", { class: "glass form" }, ...form) : "", side, act };
 }
 
+// One click when only the province is wrong. If the city is the one of the order's province, the postcode is wrong.
+function rightProvince(order, p) {
+  const names = data.provinces, plain = text => (text || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase();
+  if (p.code !== "province_mismatch" || plain(order.parcel.city) === plain(names[order.parcel.province])) return "";
+  return button(t.useProvince(p.detail), () => {
+    const select = $("detail").querySelector("[data-field=province]");
+    select.value = Object.keys(names).find(code => names[code] === p.detail); select.dispatchEvent(new Event("change")); select.focus();
+  });
+}
+
 function showProblems(order) {
   if (!$("problems")) return;
   const bad = order.problems.length, summary = [bad ? "bad" : "good", bad ? t.toFix : t.ready];
-  $("problems").replaceChildren(...order.problems.map(p => el("li", { class: "bad" }, explain(p))), ...(bad || $("status") ? [] : [el("li", { class: summary[0] }, summary[1])]));
+  $("problems").replaceChildren(...order.problems.map(p => el("li", { class: "bad" }, explain(p), rightProvince(order, p))), ...(bad || $("status") ? [] : [el("li", { class: summary[0] }, summary[1])]));
   if ($("status")) [$("status").className, $("status").textContent] = summary;
   document.documentElement.dataset.mood = bad ? "fix" : "ready";
   $("create").disabled = !!busy || !isReady(order);
