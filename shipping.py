@@ -90,6 +90,24 @@ class Store:
     def remove(self, order_id):
         self.path(order_id, "json").unlink()
 
+    def forget_labels(self, days=30):
+        """Labels hold customer data, so finished ones do not stay for ever. Correos can print them again."""
+        for record in self.all():
+            if record["state"] == "done" and time.time() - record["time"] > days * 86400:
+                self.path(record["id"], "pdf").unlink(missing_ok=True)
+
+    def weights(self):
+        try:
+            found = json.loads((self.folder / "weights").read_bytes())
+        except (FileNotFoundError, ValueError):
+            return {}
+        return found if isinstance(found, dict) else {}
+
+    def learn_weight(self, name, grams):
+        temporary = self.folder / "weights.tmp"
+        temporary.write_text(json.dumps({**self.weights(), name: grams}), encoding="utf-8")
+        os.replace(temporary, self.folder / "weights")
+
     def sync_folder(self):
         if os.name == "posix":
             handle = os.open(self.folder, os.O_RDONLY)
