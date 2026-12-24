@@ -8,6 +8,7 @@ Each order has one small record on disk, and it only moves forward:
   done      Shopify has the tracking code.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -22,10 +23,11 @@ from net import Stop
 LATE = 600
 # One thing at a time in the whole program: shipping, setting up, changing the screen, closing.
 LOCK = threading.Lock()
+FIELDS = {"id", "name", "state", "code", "target", "notify", "time", "attempt"}
 
 
 class Store:
-    """Records and labels in a private folder. Records hold no customer data."""
+    """Records and labels in a private folder. Records hold no customer data that can be read."""
 
     def __init__(self, folder):
         self.folder = folder
@@ -37,19 +39,24 @@ class Store:
         return self.folder / f"{order_id}.{kind}"
 
     def read(self, order_id):
+        path = self.path(order_id, "json")
         try:
-            text = self.path(order_id, "json").read_text(encoding="utf-8")
+            data, written = path.read_bytes(), path.stat().st_mtime
         except FileNotFoundError:
             return None
         try:
-            return json.loads(text)
+            record = json.loads(data)
         except ValueError:
-            # A damaged record still proves that somebody tried.
-            return {"id": order_id, "name": order_id, "state": "sending", "code": None,
-                    "target": None, "notify": False, "time": 0, "attempt": None}
+            record = None
+        if isinstance(record, dict) and FIELDS <= record.keys():
+            return record
+        # A damaged record still proves that somebody tried.
+        return {"id": order_id, "name": order_id, "state": "sending", "code": None,
+                "target": None, "notify": False, "time": int(written), "attempt": None}
 
     def all(self):
-        return [self.read(path.stem) for path in self.folder.glob("*.json")]
+        # A rejected shipment can remove its record while we read the others.
+        return [record for path in self.folder.glob("*.json") if (record := self.read(path.stem))]
 
     def start(self, record):
         """Create the record. Fails if one exists, even if two programs try at once."""
@@ -96,11 +103,17 @@ def valid_code(code):
     return isinstance(code, str) and re.fullmatch(r"[A-Z0-9]{10,30}", code) is not None
 
 
-def ship(order_id, parcel, updated_at, notify, attempt, shopify, correos, store):
+def address_mark(order):
+    """A short mark that changes when the address in Shopify changes. The address cannot be read from it."""
+    return hashlib.sha256(json.dumps(order["shippingAddress"], sort_keys=True).encode()).hexdigest()[:16]
+
+
+def ship(order_id, parcel, updated_at, notify, attempt, shopify, correos, store, moved=False):
     """Do every step this order still needs. Safe to call again after a failure.
 
     attempt is the one the page knows about, or None for a new shipment. An old browser tab
     would show another address, or start a shipment when the user only wanted to finish one.
+    moved says that the user knows that the address changed after the label was made.
     """
     record = store.read(order_id)
     if (record and record["attempt"]) != attempt:
@@ -113,7 +126,11 @@ def ship(order_id, parcel, updated_at, notify, attempt, shopify, correos, store)
         store.save(order_id, "pdf", correos.label(record["code"]))
         store.update(record, state="labelled")
     if record["state"] == "labelled":
-        shopify.add_tracking(shopify.order(order_id), record["target"], record["code"], record["notify"])
+        order = shopify.order(order_id)
+        if not moved and record.get("address") not in (None, address_mark(order)):
+            raise Stop("address_changed")
+        # Only a damaged record has no target.
+        shopify.add_tracking(order, record["target"] or packed(order), record["code"], record["notify"])
         store.update(record, state="done")
     return record
 
@@ -135,7 +152,7 @@ def register(order_id, parcel, updated_at, notify, shopify, correos, store):
     if order_problems(order) or parcel_problems(parcel):
         raise Stop("has_problems")
     record = {"id": order_id, "name": order["name"], "state": "sending", "code": None,
-              "target": packed(order),
+              "target": packed(order), "address": address_mark(order),
               "notify": notify, "time": int(time.time()), "attempt": secrets.token_hex(8)}
     store.start(record)
     try:
@@ -166,6 +183,7 @@ def resolve(order_id, code, attempt, correos, store, wait=LATE):
     if record and record["state"] == "labelled" and record.get("typed") and record["attempt"] == attempt and code is None:
         # The label was for another customer. Go back to not knowing, which keeps the order blocked.
         store.update(record, state="sending", code=None, typed=False, attempt=secrets.token_hex(8))
+        store.path(order_id, "pdf").unlink(missing_ok=True)
         return record
     if not record or record["state"] != "sending" or record["attempt"] != attempt:
         raise Stop("busy")

@@ -44,6 +44,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         window.delegate = self
         window.center()
         window.setFrameAutosaveName("main")
+        // Labels hold customer data. If the last window crashed, its copies are still here.
+        let files = FileManager.default, old = (try? files.contentsOfDirectory(at: files.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+        for folder in old where folder.lastPathComponent.hasPrefix("order-to-label-") && UUID(uuidString: String(folder.lastPathComponent.dropFirst(15))) != nil { try? files.removeItem(at: folder) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         start()

@@ -5,7 +5,7 @@ import time
 
 from address import PROVINCES, clean_parcel, order_problems, parcel_from_order, parcel_problems
 from net import Stop
-from shipping import LATE, LOCK, resolve, ship
+from shipping import LATE, LOCK, address_mark, resolve, ship
 
 
 class Desk:
@@ -49,7 +49,7 @@ class Desk:
                 except Stop:  # one order that cannot be read must not hide the rest
                     rows.append({"id": order_id, "name": record["name"], "updatedAt": "", "items": [],
                                  "adminUrl": self.admin_url(order_id), "estimated": False,
-                                 "parcel": clean_parcel({}), "record": record, "problems": []})
+                                 "parcel": clean_parcel({}), "record": record, "problems": [], "moved": False})
         for order in orders:
             order_id = order["id"].rsplit("/", 1)[1]
             record = records.get(order_id)
@@ -65,6 +65,8 @@ class Desk:
                            "quantity": item["currentQuantity"]}
                           for item in order["lineItems"]["nodes"] if item["currentQuantity"]],
                 "parcel": parcel, "record": record,
+                # The paid label has the old address. The user must know before finishing.
+                "moved": bool(record) and record.get("address") not in (None, address_mark(order)),
                 "problems": order_problems(order) + parcel_problems(parcel),
             })
         today = [r for r in records.values() if r["state"] == "done" and time.time() - r["time"] < 86400]
@@ -77,8 +79,12 @@ class Desk:
 
     def label(self, body):
         """Return the saved label. bytes are sent as a PDF."""
+        order_id = str(body.get("id"))
+        record = self.store.read(order_id)
+        if not record or record["state"] not in ("labelled", "done"):
+            raise Stop("no_label")
         try:
-            return self.store.path(str(body.get("id")), "pdf").read_bytes()
+            return self.store.path(order_id, "pdf").read_bytes()
         except FileNotFoundError:
             raise Stop("no_label")
 
@@ -89,7 +95,7 @@ class Desk:
             raise Stop("no_label")
         records = [self.store.read(str(order_id)) for order_id in ids]
         codes = [record["code"] for record in records if record and record["code"]]
-        if not codes:
+        if not codes or len(codes) != len(ids):
             raise Stop("no_label")
         try:
             pdf = self.correos.label(*codes)
@@ -105,7 +111,8 @@ class Desk:
     def ship(self, body):
         with self.lock:
             return {"record": ship(str(body.get("id")), parcel_of(body), body.get("updatedAt"),
-                                   body.get("notify") is True, body.get("attempt"), self.shopify, self.correos, self.store)}
+                                   body.get("notify") is True, body.get("attempt"), self.shopify, self.correos, self.store,
+                                   body.get("moved") is True)}
 
     def resolve(self, body):
         # The code must be sent, even as null. A missing one must never mean "it is not there".
