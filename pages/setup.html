@@ -9,7 +9,7 @@
 </head>
 <body>
 <main class="setup" id="main">
-<div class="bar"><strong>order-to-label</strong><div class="glass"><button id="back" type="button" data-t="back" hidden></button><button id="language" type="button"></button><button id="quit" type="button" data-t="quit"></button></div></div>
+<div class="bar"><strong><img src="/icon.png" alt="">order-to-label</strong><div class="glass"><button id="back" type="button" data-t="back" hidden></button><button id="language" type="button"></button><button id="how" type="button" data-t="how"></button><button id="quit" type="button" data-t="quit"></button></div></div>
 <h1 data-t="title"></h1><p data-t="intro"></p>
 <section class="glass"><h2 data-t="one"></h2><p id="one-text"></p>
   <form id="shop-form" class="shop"><label class="field"><span data-t="shop"></span><input id="shop" placeholder="mitienda.es" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button id="connect" class="main"></button><button id="cancel" type="button" class="quiet" data-t="cancel" hidden></button></form>
@@ -22,23 +22,24 @@
 <script nonce="__NONCE__">
 "use strict";
 const KEY = "__KEY__", $ = id => document.getElementById(id);
+if (!localStorage.getItem("intro")) location.replace(`/intro?key=${KEY}`);  // the first time only
 const T = {
-  es: { other: "English", title: "Del pedido a la etiqueta en dos clics", intro: "Conecta tu tienda y tu contrato de Correos. Solo se hace una vez.", tryDemo: "Probar antes con pedidos inventados", cancel: "Cancelar", back: "Volver a los pedidos", change: "Cambiar de tienda", quit: "Cerrar programa", closed: "order-to-label está cerrado. Ya puedes cerrar esta pestaña.", one: "1. Tu tienda", oneText: "Escribe tu web. Se abrirá Shopify para que apruebes el acceso. La primera vez se instala su herramienta oficial y puede tardar un par de minutos.", oneDone: s => `Conectada: ${s}`,
+  es: { other: "English", title: "Del pedido a la etiqueta en dos clics", intro: "Conecta tu tienda y tu contrato de Correos. Solo se hace una vez.", tryDemo: "Probar antes con pedidos inventados", how: "Cómo funciona", cancel: "Cancelar", back: "Volver a los pedidos", change: "Cambiar de tienda", quit: "Cerrar programa", closed: "order-to-label está cerrado. Ya puedes cerrar esta pestaña.", one: "1. Tu tienda", oneText: "Escribe tu web. Se abrirá Shopify para que apruebes el acceso. La primera vez se instala su herramienta oficial y puede tardar un par de minutos.", oneDone: s => `Conectada: ${s}`,
     shop: "Dirección de tu web", connect: "Conectar Shopify", connecting: "Apruébalo en la ventana de Shopify…",
     two: "2. Tu contrato de Correos", twoText: "Las claves se guardan solo en este ordenador.",
     id: "Correos ID: tus claves de acceso", portal: "Portal de desarrolladores: las claves de tu aplicación", portalLink: "Abrir el portal de Correos", contract: "Los números de tu contrato",
     clientId: "Client ID", secret: "Client secret", saved: "Guardado. Déjalo vacío para no cambiarlo", CORREOS_CLIENTE: "Número de cliente", CORREOS_CONTRATO: "Número de contrato", CORREOS_ETIQUETADOR: "Código de etiquetador",
-    weight: "Peso habitual", grams: "Un artículo, en gramos", gramsWhy: "Se usa cuando el pedido no tiene peso en Shopify.", sender: "Remitente, copiado de Shopify",
+    weight: "Peso habitual", grams: "Un artículo, en gramos", gramsWhy: "Se usa cuando el pedido no tiene peso en Shopify.", sender: "Remitente, copiado de Shopify. Revísalo: sale en las etiquetas",
     SENDER_NAME: "Nombre", SENDER_STREET: "Calle", SENDER_NUMBER: "Número", SENDER_CITY: "Ciudad", SENDER_POSTCODE: "Código postal", SENDER_PHONE: "Teléfono, 9 cifras", SENDER_EMAIL: "Email",
     save: "Guardar y ver mis pedidos", saving: "Comprobando las claves…", wrong: "Revisa los campos marcados en rojo.",
     e: { shop_not_found: "No encuentro una tienda de Shopify en esa web. Prueba con la dirección que ves en tu navegador.", no_node: "Este ordenador necesita Node.js. Instálalo desde nodejs.org y prueba otra vez.", install_failed: "No se pudo instalar la herramienta de Shopify. Mira tu conexión y prueba otra vez.",
       shopify_login: "No se terminó de aprobar el acceso. Prueba otra vez.", shopify_failed: "No se pudo hablar con Shopify. Prueba otra vez.", login_failed: "Correos no aceptó las claves de Correos ID. Cópialas otra vez.", finished: "Esta página es antigua. Recárgala.", offline: "El programa se ha cerrado. Ábrelo otra vez.", other: "Algo ha fallado. Prueba otra vez." } },
-  en: { other: "Español", title: "From order to label in two clicks", intro: "Connect your shop and your Correos contract. You only do this once.", tryDemo: "Try it first with made-up orders", cancel: "Cancel", back: "Back to the orders", change: "Change shop", quit: "Quit", closed: "order-to-label is closed. You can close this tab.", one: "1. Your shop", oneText: "Type your website. Shopify opens so you can approve access. The first time, its official tool is installed and it can take two minutes.", oneDone: s => `Connected: ${s}`,
+  en: { other: "Español", title: "From order to label in two clicks", intro: "Connect your shop and your Correos contract. You only do this once.", tryDemo: "Try it first with made-up orders", how: "How it works", cancel: "Cancel", back: "Back to the orders", change: "Change shop", quit: "Quit", closed: "order-to-label is closed. You can close this tab.", one: "1. Your shop", oneText: "Type your website. Shopify opens so you can approve access. The first time, its official tool is installed and it can take two minutes.", oneDone: s => `Connected: ${s}`,
     shop: "Your website address", connect: "Connect Shopify", connecting: "Approve it in the Shopify window…",
     two: "2. Your Correos contract", twoText: "The keys are saved only on this computer.",
     id: "Correos ID: your login keys", portal: "Developer portal: the keys of your application", portalLink: "Open the Correos portal", contract: "Your contract numbers",
     clientId: "Client ID", secret: "Client secret", saved: "Saved. Leave empty to keep it", CORREOS_CLIENTE: "Customer number", CORREOS_CONTRATO: "Contract number", CORREOS_ETIQUETADOR: "Labeller code",
-    weight: "Usual weight", grams: "One item, in grams", gramsWhy: "Used when the order has no weight in Shopify.", sender: "Sender, copied from Shopify",
+    weight: "Usual weight", grams: "One item, in grams", gramsWhy: "Used when the order has no weight in Shopify.", sender: "Sender, copied from Shopify. Check it: it goes on the labels",
     SENDER_NAME: "Name", SENDER_STREET: "Street", SENDER_NUMBER: "Number", SENDER_CITY: "City", SENDER_POSTCODE: "Postcode", SENDER_PHONE: "Phone, 9 digits", SENDER_EMAIL: "Email",
     save: "Save and see my orders", saving: "Checking the keys…", wrong: "Check the fields marked in red.",
     e: { shop_not_found: "There is no Shopify shop at that address. Try the address you see in your browser.", no_node: "This computer needs Node.js. Install it from nodejs.org and try again.", install_failed: "Shopify's tool could not be installed. Check your connection and try again.",
@@ -62,7 +63,7 @@ const explain = failure => t.e[failure.error] || t.e.other;
 
 function field(name, text, size = "w6") {
   const secret = name.endsWith("SECRET");
-  const input = el("input", { name, type: secret ? "password" : "text", autocomplete: "off", spellcheck: "false", placeholder: secret && state.saved.includes(name) ? t.saved : "" });
+  const input = el("input", { name, type: secret ? "password" : "text", autocomplete: secret ? "new-password" : "off", spellcheck: "false", placeholder: secret && state.saved.includes(name) ? t.saved : "" });
   input.value = state.values[name] || "";
   return el("label", { class: `field ${size}` }, text, input);
 }
@@ -75,7 +76,7 @@ function draw() {
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t[node.dataset.t];
   $("one-text").textContent = state.connected ? t.oneDone(state.values.SHOPIFY_STORE) : t.oneText;
   $("one-text").className = state.connected ? "good" : "";
-  $("shop-form").hidden = state.connected; $("change").hidden = !state.connected; $("two").hidden = !state.connected; $("back").hidden = !state.complete || !state.connected;
+  $("shop-form").hidden = state.connected; $("change").hidden = !state.connected; $("two").hidden = !state.connected; $("back").hidden = !state.complete;
   $("cancel").hidden = !busy; $("connect").textContent = busy ? t.connecting : t.connect; $("connect").disabled = $("shop").disabled = $("demo").disabled = busy;
   if (!$("shop").value) $("shop").value = state.values.SHOPIFY_STORE || "";
   const sender = ["SENDER_NAME", "SENDER_EMAIL", "SENDER_STREET", "SENDER_NUMBER", "SENDER_POSTCODE", "SENDER_CITY", "SENDER_PHONE"];
@@ -83,7 +84,7 @@ function draw() {
     el("h3", {}, t.portal), el("p", {}, el("a", { href: "https://developers.correos.es/", target: "_blank", rel: "noopener noreferrer" }, t.portalLink)), pair("CORREOS_PORTAL_"),
     el("h3", {}, t.contract), group(field("CORREOS_CLIENTE", t.CORREOS_CLIENTE, "w4"), field("CORREOS_CONTRATO", t.CORREOS_CONTRATO, "w4"), field("CORREOS_ETIQUETADOR", t.CORREOS_ETIQUETADOR, "w4")),
     el("h3", {}, t.weight), el("p", {}, t.gramsWhy), group(field("ITEM_GRAMS", t.grams)),
-    el("details", { id: "sender", open: sender.some(name => !state.values[name]) }, el("summary", {}, t.sender), group(...sender.map(name => field(name, t[name])))),
+    el("details", { id: "sender", open: !state.complete || sender.some(name => !state.values[name]) }, el("summary", {}, t.sender), group(...sender.map(name => field(name, t[name])))),
     el("button", { id: "save", class: "main big" }, t.save));
 }
 
@@ -107,19 +108,20 @@ $("keys").addEventListener("submit", async event => {
   save.disabled = false; save.textContent = t.save;
 });
 $("language").addEventListener("click", () => {
-  for (const input of $("keys").querySelectorAll("input")) if (input.type !== "password") state.values[input.name] = input.value;
+  for (const input of $("keys").querySelectorAll("input")) state.values[input.name] = input.value;
   lang = lang === "es" ? "en" : "es"; t = T[lang]; localStorage.setItem("language", lang); draw();
 });
 $("cancel").addEventListener("click", () => api("/api/cancel"));
 const go = screen => api(screen).then(() => location.reload(), failure => { $("one-error").textContent = explain(failure); });
 $("demo").addEventListener("click", () => go("/api/demo-screen"));
+$("how").addEventListener("click", () => location.assign(`/intro?key=${KEY}`));
 $("back").addEventListener("click", () => go("/api/orders-screen"));
 $("change").addEventListener("click", () => { state.connected = false; draw(); $("shop").focus(); });
 $("quit").addEventListener("click", async () => {
   try { await api("/api/quit"); } catch (failure) { return $("one-error").textContent = explain(failure); }
   $("main").replaceChildren(el("section", { class: "glass" }, el("h2", {}, t.closed)));
 });
-api("/api/state").then(found => { state = found; draw(); }, failure => { $("one-error").textContent = explain(failure); });
+api("/api/state").then(found => { state = found; draw(); }, failure => { state = { saved: [], values: {} }; draw(); $("one-error").textContent = explain(failure); });
 </script>
 </body>
 </html>

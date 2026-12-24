@@ -2,11 +2,13 @@
 
   python3 order_to_label.py          open the app (the first time, it helps you set it up)
   python3 order_to_label.py --demo   open it with made-up orders
+
+The Mac app starts it with --window: it prints the address and does not open the browser.
 """
 
+import http.client
 import os
 import secrets
-import subprocess
 import sys
 import tempfile
 import threading
@@ -16,11 +18,27 @@ from pathlib import Path
 
 from demo import DemoCorreos, DemoShopify
 from desk import Desk
-from net import Stop
-from server import PORT, open_server
+from net import NETWORK_ERRORS, Stop
+from server import PORT, open_server, sign
 from setup import HOME, Setup, load_settings, make_desk, use_own_node, wrong_settings
 from shipping import LOCK, Store
 from shopify import find_cli
+
+
+def is_open(link):
+    """Is our own program on the port? After a crash the link stays, and another program may be there.
+
+    The key is not sent. The other side must prove that it has the same one.
+    """
+    question = secrets.token_hex(16)
+    connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
+    try:
+        connection.request("GET", f"/alive?{question}")
+        return connection.getresponse().read(200) == sign(link.rpartition("key=")[2], question).encode()
+    except NETWORK_ERRORS:
+        return False
+    finally:
+        connection.close()
 
 
 class App:
@@ -75,8 +93,10 @@ class App:
 
 
 def main():
-    if sys.argv[1:] not in ([], ["--demo"]):
+    if sys.argv[1:] not in ([], ["--demo"], ["--window"]):
         sys.exit(__doc__)
+    window = sys.argv[1:] == ["--window"]
+    show_page = (lambda link: print(link, flush=True)) if window else webbrowser.open
     HOME.mkdir(mode=0o700, exist_ok=True)
     use_own_node(HOME)
     link_file = HOME / "link"
@@ -85,24 +105,24 @@ def main():
         app.server = open_server(app)
     except OSError:
         # It is open already, so show that page instead of a second copy.
-        if link_file.exists():
-            return webbrowser.open(link_file.read_text())
-        message = f"Another program is using port {PORT}. Close it and open order-to-label again."
-        if getattr(sys, "frozen", False) and sys.platform == "darwin":  # the Mac app has no window to print to
-            subprocess.run(["osascript", "-e", f'display alert "{message}"'])
-        sys.exit(message)
-    if sys.argv[1:]:
+        if link_file.exists() and is_open(link := link_file.read_text()):
+            show_page(link)
+            sys.exit(3 if window else 0)  # the Mac window must know that this is not its own copy
+        sys.exit(f"Another program is using port {PORT}. Close it and open order-to-label again.")
+    if sys.argv[1:] == ["--demo"]:
         app.show_demo()
     link = f"http://127.0.0.1:{PORT}/?key={app.key}"
     with os.fdopen(os.open(link_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
         file.write(link)
-    print(f"order-to-label is open in your browser: {link}\nPress Ctrl+C to close it.", flush=True)
-    webbrowser.open(link)
+    if not window:
+        print(f"order-to-label is open in your browser: {link}\nPress Ctrl+C to close it.", flush=True)
+    show_page(link)
     try:
         app.server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        app.screen.cancel()  # a login that waits must not stop the program from closing
         app.server.server_close()
         link_file.unlink()
         app.demo_folder.cleanup()
