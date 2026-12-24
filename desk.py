@@ -25,6 +25,7 @@ class Desk:
     def __init__(self, shopify, correos, store, demo, store_name, item_grams=0):
         self.shopify, self.correos, self.store = shopify, correos, store
         self.demo = demo
+        self.wait = 0 if demo else LATE
         self.store_name = store_name
         self.item_grams = item_grams
         self.key = secrets.token_urlsafe(32)
@@ -74,7 +75,7 @@ class Desk:
                 "problems": order_problems(order) + parcel_problems(parcel),
             })
         today = [r for r in records.values() if r["state"] == "done" and time.time() - r["time"] < 86400]
-        return {"demo": self.demo, "more": more, "provinces": PROVINCES, "orders": rows,
+        return {"demo": self.demo, "wait": self.wait, "more": more, "provinces": PROVINCES, "orders": rows,
                 "today": sorted(today, key=lambda r: -r["time"])}
 
     def check(self, body):
@@ -94,7 +95,7 @@ class Desk:
         with self.lock:
             return {"record": resolve(str(body.get("id")),
                                       code if code is None else "".join(str(code).split()).upper(),
-                                      body.get("attempt"), self.store, 0 if self.demo else LATE)}
+                                      body.get("attempt"), self.correos, self.store, self.wait)}
 
 
 def parcel_of(body):

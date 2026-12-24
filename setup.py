@@ -56,8 +56,8 @@ def wrong_settings(settings):
 def find_shop(text):
     """Turn what people type, like my-shop.es, into the shop's myshopify.com address."""
     text = re.sub(r"^https?://", "", text.strip().lower())
-    admin = re.match(r"admin\.shopify\.com/store/([a-z0-9-]+)", text)
-    host = f"{admin[1]}.myshopify.com" if admin else text.split("/")[0]
+    admin = re.match(r"admin\.shopify\.com/store/([^/?#]+)", text)
+    host = f"{admin[1]}.myshopify.com" if admin else re.split("[/?#]", text)[0]
     if re.fullmatch(SHOP, host):
         return host
     if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host):
@@ -80,9 +80,12 @@ def install_cli(home):
     if not npm:
         raise Stop("no_node")
     home.mkdir(mode=0o700, exist_ok=True)
-    subprocess.run([npm, "install", "--prefix", str(home), "@shopify/cli@5"])
+    try:
+        failed = subprocess.run([npm, "install", "--prefix", str(home), "@shopify/cli@5"], timeout=300).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        failed = True
     cli = find_cli(home)
-    if not cli:
+    if failed or not cli:
         raise Stop("install_failed")
     return cli
 
@@ -112,7 +115,7 @@ class Setup:
         self.key = secrets.token_urlsafe(32)
         self.lock = threading.Lock()
         self.settings = load_settings(home)
-        self.connected = False
+        self.connected = self.finished = False
         self.actions = {"/api/state": self.state, "/api/shop": self.shop, "/api/save": self.save}
 
     def state(self, _):
@@ -127,6 +130,8 @@ class Setup:
             # Always ask, so an older login with fewer permissions is replaced.
             if not shopify.login():
                 raise Stop("shopify_login")
+            if self.settings.get("SHOPIFY_STORE") not in (None, store):
+                self.settings = {}  # another shop has its own contract and sender
             for name, value in {**sender_from_shop(shopify.shop()), "SHOPIFY_STORE": store}.items():
                 if name == "SHOPIFY_STORE" or not self.settings.get(name):
                     self.settings[name] = " ".join(value.split())
@@ -136,13 +141,17 @@ class Setup:
 
     def save(self, body):
         with self.lock:
+            if self.finished:  # a second tab must not touch the keys of the open desk
+                raise Stop("finished")
+            settings = dict(self.settings)
             for name in SETTINGS:
                 value = " ".join(str(body.get(name) or "").split())
                 if value and name != "SHOPIFY_STORE":
-                    self.settings[name] = clean_phone(value) if name == "SENDER_PHONE" else value
-            save_settings(self.home, self.settings)
-            wrong = wrong_settings(self.settings)
+                    settings[name] = clean_phone(value) if name == "SENDER_PHONE" else value
+            wrong = wrong_settings(settings)
             if not wrong:
-                Correos(self.settings).login()
-                self.done(make_desk(self.settings, self.home))
+                Correos(settings).login()  # wrong keys stop here and are not saved
+                save_settings(self.home, settings)
+                self.done(make_desk(settings, self.home))
+                self.finished = True
             return {"wrong": wrong}

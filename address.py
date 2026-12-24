@@ -107,6 +107,8 @@ def order_problems(order):
     waiting = [f for f in order["fulfillmentOrders"]["nodes"] if f["status"] == "OPEN"]
     if order["displayFulfillmentStatus"] != "UNFULFILLED" or not waiting:
         found.append(problem("not_waiting"))
+    if order["lineItems"]["pageInfo"]["hasNextPage"] or order["fulfillmentOrders"]["pageInfo"]["hasNextPage"]:
+        found.append(problem("too_big"))
     if len(waiting) > 1:
         found.append(problem("many_locations"))
     if any((f["deliveryMethod"] or {}).get("methodType") in ("PICK_UP", "LOCAL") for f in waiting):

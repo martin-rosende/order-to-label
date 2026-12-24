@@ -18,10 +18,11 @@ VERSION = "2026-10"
 SCOPES = "read_orders,write_merchant_managed_fulfillment_orders"
 ORDER = """
   id name updatedAt cancelledAt email displayFinancialStatus displayFulfillmentStatus currentTotalWeight
-  lineItems(first: 50) { nodes { title variantTitle currentQuantity } }
+  lineItems(first: 50) { pageInfo { hasNextPage } nodes { title variantTitle currentQuantity } }
   shippingAddress { firstName lastName company address1 address2 zip city provinceCode countryCodeV2 phone }
   fulfillments(first: 20) { status trackingInfo(first: 10) { number } }
-  fulfillmentOrders(first: 10) { nodes { id status deliveryMethod { methodType } } }
+  fulfillmentOrders(first: 10) { pageInfo { hasNextPage } nodes { id status deliveryMethod { methodType }
+    lineItems(first: 50) { nodes { id remainingQuantity } } } }
 """
 LIST = """query { orders(first: 50, sortKey: CREATED_AT,
   query: "status:open financial_status:paid fulfillment_status:unfulfilled") {
@@ -70,6 +71,8 @@ class Shopify:
                                         env={**os.environ, "SHOPIFY_CLI_NO_ANALYTICS": "1"})
             if result.returncode == 0:
                 answer = json.loads(result.stdout)
+                if "ACCESS_DENIED" in str(answer.get("errors")):
+                    raise Stop("shopify_login")
                 if answer.get("errors") or not answer["data"]:
                     raise Stop("shopify_failed", str(answer.get("errors"))[:300])
                 return answer["data"]
@@ -91,13 +94,14 @@ class Shopify:
         return order
 
     def add_tracking(self, order, target, code, notify):
+        """target is what was packed: the fulfillment order and its items, saved before paying."""
         # A lost answer may hide a success, so look before adding it again.
         if any(t["number"] == code for f in order["fulfillments"] if f["status"] != "CANCELLED" for t in f["trackingInfo"]):
             return
-        if not any(f["id"] == target and f["status"] == "OPEN" for f in order["fulfillmentOrders"]["nodes"]):
+        if not any(f["id"] == target["fulfillmentOrderId"] and f["status"] == "OPEN" for f in order["fulfillmentOrders"]["nodes"]):
             raise Stop("tracking_failed", "Shopify closed this shipment. Add the code by hand")
         data = self.ask(FULFILL, {"fulfillment": {
-            "lineItemsByFulfillmentOrder": [{"fulfillmentOrderId": target}],
+            "lineItemsByFulfillmentOrder": [target],
             "notifyCustomer": notify,
             "trackingInfo": {"company": "Correos", "number": code, "url": TRACKING_PAGE + code},
         }})

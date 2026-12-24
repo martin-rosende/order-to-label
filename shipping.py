@@ -109,6 +109,14 @@ def ship(order_id, parcel, updated_at, notify, shopify, correos, store):
     return record
 
 
+def packed(order):
+    """What goes in the box now. Items added to the order later must not be marked as shipped."""
+    waiting = next(f for f in order["fulfillmentOrders"]["nodes"] if f["status"] == "OPEN")
+    return {"fulfillmentOrderId": waiting["id"], "fulfillmentOrderLineItems": [
+        {"id": item["id"], "quantity": item["remainingQuantity"]}
+        for item in waiting["lineItems"]["nodes"] if item["remainingQuantity"]]}
+
+
 def register(order_id, parcel, updated_at, notify, shopify, correos, store):
     # The page may be old. Somebody else may have shipped, changed or cancelled the order.
     order = shopify.order(order_id)
@@ -118,7 +126,7 @@ def register(order_id, parcel, updated_at, notify, shopify, correos, store):
         raise Stop("has_problems")
     correos.login()
     record = {"id": order_id, "name": order["name"], "state": "sending", "code": None,
-              "target": next(f["id"] for f in order["fulfillmentOrders"]["nodes"] if f["status"] == "OPEN"),
+              "target": packed(order),
               "notify": notify, "time": int(time.time()), "attempt": secrets.token_hex(8)}
     store.start(record)
     try:
@@ -140,7 +148,7 @@ def register(order_id, parcel, updated_at, notify, shopify, correos, store):
     return record
 
 
-def resolve(order_id, code, attempt, store, wait=LATE):
+def resolve(order_id, code, attempt, correos, store, wait=LATE):
     """The user looked in Correos and tells us if the shipment exists.
 
     attempt stops an old browser tab from answering for a newer try.
@@ -155,5 +163,7 @@ def resolve(order_id, code, attempt, store, wait=LATE):
         return None
     if not valid_code(code) or any(other["code"] == code for other in store.all()):
         raise Stop("bad_code")
-    store.update(record, state="created", code=code)
+    # Getting the label proves that the code exists. A wrong code changes nothing.
+    store.save(order_id, "pdf", correos.label(code))
+    store.update(record, state="labelled", code=code)
     return record
