@@ -1,4 +1,4 @@
-"""Use the desk at random while everything fails, and check that no order is ever paid twice.
+"""Use the desk at random while everything fails, and check that no order ever has two paid shipments.
 
   python3 -m tests.simulate          500 shops, 20,000 actions
   python3 -m tests.simulate 4000     4,000 shops, 160,000 actions
@@ -28,7 +28,8 @@ class Crash(BaseException):
 class BadCorreos:
     def __init__(self, dice):
         self.dice = dice
-        self.paid = []  # (order, code)
+        self.paid = []  # (order, code), without the ones that were cancelled
+        self.made = 0
 
     def login(self):
         if self.dice.random() < .05:
@@ -40,12 +41,25 @@ class BadCorreos:
             raise Stop("rejected")
         if luck < .15:
             raise TimeoutError  # nothing was created
-        self.paid.append((reference, f"PKTEST{len(self.paid):08d}"))
+        self.made += 1
+        self.paid.append((reference, f"PKTEST{self.made:08d}"))
         if luck < .25:
             raise TimeoutError  # paid, but the answer was lost
         if luck < .30:
             raise Crash
         return self.paid[-1][1] if luck > .33 else None
+
+    def void(self, code):
+        if code not in [paid for _, paid in self.paid]:
+            return  # cancelled before, and Correos says so
+        luck = self.dice.random()
+        if luck < .20:
+            raise Stop("void_failed")
+        self.paid = [shipment for shipment in self.paid if shipment[1] != code]
+        if luck < .30:
+            raise Stop("void_unknown")  # cancelled, but the answer was lost
+        if luck < .35:
+            raise Crash
 
     def label(self, *codes):
         luck = self.dice.random()
@@ -73,6 +87,15 @@ class BadShopify(DemoShopify):
         if luck < .25:
             raise Stop("shopify_failed")  # added, but the answer was lost
 
+    def remove_tracking(self, order, code):
+        luck = self.dice.random()
+        if luck < .20:
+            raise Stop("untrack_failed")
+        super().remove_tracking(order, code)
+        self.tracked = [shipment for shipment in self.tracked if shipment[1] != code]
+        if luck < .30:
+            raise Stop("shopify_failed")  # removed, but the answer was lost
+
 
 class BadStore(Store):
     dice = None
@@ -95,6 +118,9 @@ def act(dice, shopify, correos, store, desk):
         found = [code for paid, code in correos.paid if paid == order_id]
         return desk.resolve({"id": order_id, "code": found[0] if found else None, "attempt": record["attempt"]})
 
+    if record and record["state"] != "sending" and dice.random() < .15:
+        return desk.void({"id": order_id, "attempt": record["attempt"]})
+
     old_tab = dice.random() < .15
     body = {"id": order_id, "updatedAt": order["updatedAt"], "parcel": parcel_from_order(order, 300), "notify": True,
             "attempt": "old" if old_tab else record and record["attempt"], "moved": dice.random() < .5}
@@ -113,11 +139,15 @@ def check(seed, shopify, correos, store):
     where = f"shop {seed}: {correos.paid}"
     assert max(Counter(order for order, _ in correos.paid).values(), default=0) <= 1, f"paid twice, {where}"
     assert all(store.read(order) for order, _ in correos.paid), f"paid and forgotten, {where}"
+    tracked = set(shopify.tracked)
     for record in store.all():
         shipment = record["id"], record["code"]
+        if record["state"] in ("voiding", "voided"):
+            tracked.discard(shipment)  # Shopify is the last one to know
+            continue
         assert record["state"] == "sending" or shipment in correos.paid, f"code lost, {where}"
         assert record["state"] != "done" or shipment in shopify.tracked, f"finished without tracking, {where}"
-    assert set(shopify.tracked) <= set(correos.paid), f"wrong tracking code, {where}"
+    assert tracked <= set(correos.paid), f"wrong tracking code, {where}"
     assert len(shopify.tracked) == len(set(shopify.tracked)), f"tracking added twice, {where}"
 
 
@@ -139,7 +169,7 @@ def simulate(shops):
             paid += len(correos.paid)
             done += sum(record["state"] == "done" for record in store.all())
     assert done > shops, "almost nothing was shipped, so this proves nothing"
-    return f"{shops * ACTIONS:,} actions, {paid:,} orders paid once, 0 paid twice, {done:,} finished"
+    return f"{shops * ACTIONS:,} actions, {paid:,} paid shipments, no order with two, {done:,} finished"
 
 
 if __name__ == "__main__":

@@ -93,7 +93,14 @@ class DemoShopify:
         order_id = order["id"].rsplit("/", 1)[-1]
         stored = self._orders[order_id]
         stored["displayFulfillmentStatus"] = "FULFILLED"
-        stored["fulfillments"].append({"status": "SUCCESS", "trackingInfo": [{"number": code}]})
+        stored["fulfillments"].append({"id": code, "status": "SUCCESS", "trackingInfo": [{"number": code}]})
+
+    def remove_tracking(self, order: dict, code: str) -> None:
+        stored = self._orders[order["id"].rsplit("/", 1)[-1]]
+        stored["displayFulfillmentStatus"] = "UNFULFILLED"
+        for sent in stored["fulfillments"]:
+            if sent["id"] == code:
+                sent["status"] = "CANCELLED"
 
 
 class DemoCorreos:
@@ -113,6 +120,9 @@ class DemoCorreos:
         code = f"DEMO{next(self._numbers):018d}"
         self._parcels[code] = deepcopy(parcel)
         return code
+
+    def void(self, code: str) -> None:
+        time.sleep(0.4)
 
     def label(self, *codes: str) -> bytes:
         time.sleep(0.4)
