@@ -45,6 +45,8 @@ def find_problems(order):
         problems.append(
             f"postcode {postcode} does not match province {address['provinceCode'] or 'empty'}"
         )
+    elif address["provinceCode"] in ("GC", "TF", "CE", "ML"):
+        problems.append("Canary Islands, Ceuta and Melilla need customs papers, not supported yet")
     return problems
 
 

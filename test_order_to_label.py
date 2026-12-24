@@ -57,9 +57,14 @@ class FindProblemsTest(unittest.TestCase):
         self.order["shippingAddress"]["address1"] = "Calle Inventada, s/n"
         self.assertEqual(find_problems(self.order), [])
 
+    def test_customs_areas(self):
+        for postcode, code in (("35001", "GC"), ("38001", "TF"), ("51001", "CE"), ("52001", "ML")):
+            with self.subTest(code):
+                self.check("customs", {"zip": postcode, "provinceCode": code})
+
     def test_provinces(self):
         self.assertEqual(len(set(PROVINCES)), 52)
-        for postcode, code in (("15001", "C"), ("28001", "M"), ("41001", "SE"), ("52001", "ML")):
+        for postcode, code in (("15001", "C"), ("28001", "M"), ("41001", "SE"), ("50001", "Z")):
             self.order["shippingAddress"].update(zip=postcode, provinceCode=code)
             self.assertEqual(find_problems(self.order), [])
 
