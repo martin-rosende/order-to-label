@@ -1,0 +1,19 @@
+{
+  "data": {
+    "order": {
+      "name": "#1001",
+      "cancelledAt": null,
+      "displayFinancialStatus": "PAID",
+      "displayFulfillmentStatus": "UNFULFILLED",
+      "shippingAddress": {
+        "name": "Ana Ejemplo",
+        "address1": "Calle Inventada 12",
+        "address2": "2 B",
+        "zip": "28001",
+        "city": "Madrid",
+        "provinceCode": "M",
+        "countryCodeV2": "ES"
+      }
+    }
+  }
+}
