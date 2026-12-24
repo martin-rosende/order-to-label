@@ -1,5 +1,5 @@
 #!/bin/sh
-# Make dist/order-to-label.app and its zip. Needs a Mac and uv (https://docs.astral.sh/uv).
+# Make dist/order-to-label.app and its zip. Needs a Mac with Xcode's tools and uv (https://docs.astral.sh/uv).
 set -e
 cd "$(dirname "$0")/.."
 # Not in this folder: iCloud adds hidden data to files on the Desktop and signing refuses it.
@@ -11,13 +11,12 @@ uv run --no-project --managed-python --python 3.12 --with pyinstaller==6.22.3 py
   --osx-bundle-identifier io.github.martin-rosende.order-to-label --add-data "$PWD/pages:pages" \
   --specpath "$out" --workpath "$out/work" --distpath "$out/dist" order_to_label.py
 app=$out/dist/order-to-label.app
-# The page is the window, so there is no Dock icon.
-plutil -replace LSUIElement -bool true "$app/Contents/Info.plist"
-# A Mac opens an app only once, so a second double click would do nothing. This small script
-# starts the program and ends, so each double click runs and shows the page again.
+# The window is a small Swift program. It starts the Python one, which is next to it.
 mv "$app/Contents/MacOS/order-to-label" "$app/Contents/MacOS/program"
-printf '#!/bin/sh\n"$(dirname "$0")/program" >/dev/null 2>&1 </dev/null &\n' > "$app/Contents/MacOS/order-to-label"
-chmod +x "$app/Contents/MacOS/order-to-label"
+swiftc -O -target "$(uname -m)-apple-macos13" mac/window.swift -o "$app/Contents/MacOS/order-to-label"
+plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking": true}' "$app/Contents/Info.plist"
+plutil -replace LSMinimumSystemVersion -string 13.0 "$app/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string 1.0 "$app/Contents/Info.plist"
 codesign --force --deep --sign - "$app"
 mkdir -p dist
 rm -rf dist/order-to-label.app

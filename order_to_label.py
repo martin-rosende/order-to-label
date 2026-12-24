@@ -2,11 +2,12 @@
 
   python3 order_to_label.py          open the app (the first time, it helps you set it up)
   python3 order_to_label.py --demo   open it with made-up orders
+
+The Mac app starts it with --window: it prints the address and does not open the browser.
 """
 
 import os
 import secrets
-import subprocess
 import sys
 import tempfile
 import threading
@@ -75,8 +76,10 @@ class App:
 
 
 def main():
-    if sys.argv[1:] not in ([], ["--demo"]):
+    if sys.argv[1:] not in ([], ["--demo"], ["--window"]):
         sys.exit(__doc__)
+    window = sys.argv[1:] == ["--window"]
+    show_page = (lambda link: print(link, flush=True)) if window else webbrowser.open
     HOME.mkdir(mode=0o700, exist_ok=True)
     use_own_node(HOME)
     link_file = HOME / "link"
@@ -86,23 +89,23 @@ def main():
     except OSError:
         # It is open already, so show that page instead of a second copy.
         if link_file.exists():
-            return webbrowser.open(link_file.read_text())
-        message = f"Another program is using port {PORT}. Close it and open order-to-label again."
-        if getattr(sys, "frozen", False) and sys.platform == "darwin":  # the Mac app has no window to print to
-            subprocess.run(["osascript", "-e", f'display alert "{message}"'])
-        sys.exit(message)
-    if sys.argv[1:]:
+            show_page(link_file.read_text())
+            sys.exit(3 if window else 0)  # the Mac window must know that this is not its own copy
+        sys.exit(f"Another program is using port {PORT}. Close it and open order-to-label again.")
+    if sys.argv[1:] == ["--demo"]:
         app.show_demo()
     link = f"http://127.0.0.1:{PORT}/?key={app.key}"
     with os.fdopen(os.open(link_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
         file.write(link)
-    print(f"order-to-label is open in your browser: {link}\nPress Ctrl+C to close it.", flush=True)
-    webbrowser.open(link)
+    if not window:
+        print(f"order-to-label is open in your browser: {link}\nPress Ctrl+C to close it.", flush=True)
+    show_page(link)
     try:
         app.server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        app.screen.cancel()  # a login that waits must not stop the program from closing
         app.server.server_close()
         link_file.unlink()
         app.demo_folder.cleanup()

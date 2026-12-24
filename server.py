@@ -46,12 +46,13 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path in FILES and self.headers.get("Host") in HOSTS:
             return self.reply(200, (PAGES / url.path[1:]).read_bytes(), FILES[url.path])
-        if url.path != "/":
+        name = {"/": self.server.app.screen.page, "/intro": "intro.html"}.get(url.path)
+        if not name:
             return self.reply(404, b"Not found", "text/plain")
         if not self.allowed(parse_qs(url.query).get("key", [""])[0]):
             return self.reply(403, b"Open order-to-label again to get a new link.", "text/plain")
         nonce = secrets.token_urlsafe(16)
-        page = (PAGES / self.server.app.screen.page).read_text(encoding="utf-8")
+        page = (PAGES / name).read_text(encoding="utf-8")
         page = page.replace("__NONCE__", nonce).replace("__KEY__", self.server.app.key)
         self.reply(200, page.encode(), "text/html; charset=utf-8",
                    f"default-src 'none'; connect-src 'self'; font-src 'self'; img-src 'self'; style-src 'self'; script-src 'nonce-{nonce}'")
