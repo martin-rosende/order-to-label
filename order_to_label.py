@@ -111,8 +111,8 @@ def main():
     if missing_settings(settings):
         sys.exit("Some settings are missing. Run: python3 order_to_label.py setup\n"
                  "Or try it with made-up orders: python3 order_to_label.py --demo")
-    run(Desk(Shopify(settings), Correos(settings), Store(HOME / "shipments"), False,
-             settings["SHOPIFY_STORE"].split(".")[0]))
+    shop = settings["SHOPIFY_STORE"].split(".")[0]
+    run(Desk(Shopify(settings), Correos(settings), Store(HOME / "shipments" / shop), False, shop))
 
 
 def run(desk):

@@ -40,7 +40,7 @@ class Shopify:
         }).encode()
         status, body = post(f"{self.url}/oauth/access_token", data,
                             {"Content-Type": "application/x-www-form-urlencoded"})
-        if status != 200 or not body or "access_token" not in body:
+        if status != 200 or not isinstance(body, dict) or "access_token" not in body:
             raise Stop("login_failed", f"Shopify {status}")
         self.token = body["access_token"]
         self.expires = time.time() + body["expires_in"] - 300
@@ -56,9 +56,10 @@ class Shopify:
                                 {"Content-Type": "application/json", "X-Shopify-Access-Token": self.token})
         except NETWORK_ERRORS as error:
             raise Stop("shopify_failed", type(error).__name__)
-        body = body or {}
+        body = body if isinstance(body, dict) else {}
         errors = body.get("errors") or []
-        messages = [e["message"] for e in errors] if isinstance(errors, list) else [str(errors)]
+        messages = [str(e.get("message") if isinstance(e, dict) else e)
+                    for e in (errors if isinstance(errors, list) else [errors])]
         # On the Basic plan Shopify returns the order but blanks the customer's details.
         blocked = [m for m in messages if "not approved" in m.lower()]
         if status != 200 or not body.get("data") or len(blocked) != len(messages):
@@ -80,15 +81,14 @@ class Shopify:
             raise Stop("shopify_failed", "Order not found")
         return {**data["order"], "addressHidden": hidden}
 
-    def add_tracking(self, order, code, notify):
+    def add_tracking(self, order, target, code, notify):
         # A lost answer may hide a success, so look before adding it again.
         if any(t["number"] == code for f in order["fulfillments"] for t in f["trackingInfo"]):
             return
-        waiting = [f["id"] for f in order["fulfillmentOrders"]["nodes"] if f["status"] == "OPEN"]
-        if len(waiting) != 1:
-            raise Stop("tracking_failed", "The order has no single open shipment in Shopify")
+        if not any(f["id"] == target and f["status"] == "OPEN" for f in order["fulfillmentOrders"]["nodes"]):
+            raise Stop("tracking_failed", "Shopify closed this shipment. Add the code by hand")
         data, _ = self.ask(FULFILL, {"fulfillment": {
-            "lineItemsByFulfillmentOrder": [{"fulfillmentOrderId": waiting[0]}],
+            "lineItemsByFulfillmentOrder": [{"fulfillmentOrderId": target}],
             "notifyCustomer": notify,
             "trackingInfo": {"company": "Correos", "number": code, "url": TRACKING_PAGE + code},
         }})

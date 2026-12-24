@@ -23,12 +23,17 @@ SERVICES = ("premium", "standard")
 TEXT_FIELDS = ("name", "lastName", "street", "number", "complement", "postcode", "city",
                "province", "phone", "email", "service")
 
-# "Calle Mayor 12, 2 B" is street, number, rest. A number before "de" is part of
-# the street name, as in "Calle 2 de Mayo 5".
-STREET = re.compile(
-    r"^(.+?)[\s,]+(?:n(?:[uú]m)?[º°.]*\s*)?(\d+(?:\s?[a-z])?|s/?n)(?=$|[\s,.\-/])(?!\s+de\b)[\s,.\-/]*(.*)$",
+# "Calle Mayor 12, 2 B" is street, number, rest. A number before "de" or "d'" is part of
+# the street name, as in "Calle 2 de Mayo 5" or "Avinguda 9 d'Octubre 14".
+NUMBER = re.compile(
+    r"[\s,]+(?:n[uú]m\.?\s*|n[º°.]+\s*)?"
+    r"(km\.?\s*\d+(?:[.,]\d+)?|\d+(?:-\d+)?(?:[\s-]?(?:bis|[a-z]))?|s/?n)"
+    r"(?=$|[\s,.\-/])(?!\s+(?:de\b|d['’]))",
     re.IGNORECASE,
 )
+# A number after one of these words is a floor, a door or a road, not a street number.
+NOT_STREET = re.compile(
+    r"\b(piso|planta|puerta|pta|esc|escalera|nave|pol[ií]gono|parcela|bloque|portal|n)\.?$", re.IGNORECASE)
 
 
 def province_of(postcode):
@@ -42,14 +47,21 @@ def clean_phone(phone):
     return re.sub(r"^(\+|00)34", "", re.sub(r"[\s().-]", "", phone))
 
 
+def find_number(line):
+    for match in NUMBER.finditer(line):
+        street = line[:match.start()]
+        if street and not NOT_STREET.search(street):
+            return street, match[1], line[match.end():].strip(" ,.-/")
+    return None
+
+
 def split_street(line1, line2=""):
     """Return (street, number, complement). The user reviews the result."""
-    match = STREET.match(line1)
-    if match:
-        street, number, rest = match.groups()
+    found = find_number(line1)
+    if found:
+        street, number, rest = found
         return street, number, ", ".join(part for part in (rest, line2) if part)
-    match = STREET.match(f"{line1} {line2}")
-    return match.groups() if match else (line1, "", line2)
+    return find_number(f"{line1} {line2}".strip()) or (line1, "", line2)
 
 
 def clean_parcel(raw):
@@ -89,9 +101,10 @@ def parcel_from_text(text):
         elif re.fullmatch(r"[6-9][0-9]{8}", clean_phone(line)):
             found["phone"] = line
     lines = [line for line in lines if line not in found.values()]
-    for index, line in enumerate(lines):
+    for index in range(len(lines) - 1, 0, -1):
+        line = lines[index]
         match = re.search(r"(?<!\d)([0-9]{5})(?!\d)", line)
-        if index and match:
+        if match:
             found["postcode"] = match[1]
             found["city"] = (line[:match.start()] + line[match.end():]).strip(" ,-")
             found["province"] = province_of(match[1]) or ""
@@ -99,9 +112,12 @@ def parcel_from_text(text):
             break
     if lines:
         found["name"], _, found["lastName"] = lines[0].partition(" ")
+    company = ""
+    if len(lines) > 2 and not find_number(lines[1]) and find_number(lines[2]):
+        company = lines.pop(1)
     if len(lines) > 1:
         found["street"], found["number"], found["complement"] = split_street(
-            lines[1], ", ".join(lines[2:]))
+            lines[1], ", ".join([*lines[2:], company] if company else lines[2:]))
     return found
 
 
@@ -116,9 +132,9 @@ def order_problems(order):
         found.append(problem("cancelled"))
     if order["displayFinancialStatus"] != "PAID":
         found.append(problem("unpaid"))
-    if order["displayFulfillmentStatus"] != "UNFULFILLED":
-        found.append(problem("not_waiting"))
     waiting = [f for f in order["fulfillmentOrders"]["nodes"] if f["status"] == "OPEN"]
+    if order["displayFulfillmentStatus"] != "UNFULFILLED" or not waiting:
+        found.append(problem("not_waiting"))
     if len(waiting) > 1:
         found.append(problem("many_locations"))
     if any((f["deliveryMethod"] or {}).get("methodType") in ("PICK_UP", "LOCAL") for f in waiting):
