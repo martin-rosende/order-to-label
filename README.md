@@ -18,11 +18,11 @@ Unofficial project, not affiliated with Correos or Shopify.
 
 ## What it does
 
-- **Checks every address before you pay.** The first two digits of a Spanish postcode are the province. If they do not match the order, you see it.
+- **Checks every address before you pay.** The first two digits of a Spanish postcode are the province. If they do not match the order, you see it, and one click fixes a wrong province.
 - **Splits the address for you.** Correos wants street, number and floor apart. You review the result and can change any field.
-- **Fills in the weight.** If Shopify has no weight, it uses your usual weight per item and marks it as estimated.
+- **Fills in the weight.** If Shopify has no weight, it uses your usual weight per item and marks it as estimated. If you correct it, it remembers the weight of that product.
 - **Makes one label or all the ready ones.** You always see what will be sent before you confirm. Then you open all the labels in one file and print them together.
-- **Shows what goes in each box.** You can tick the items while you pack.
+- **Shows what goes in each box.** You can tick the items while you pack, and you see the note of the order.
 - **Looks for new orders by itself.** You can leave the page open all day.
 - **Adds tracking to Shopify.** Shopify can email the customer.
 - **Speaks Spanish and English.**
@@ -59,7 +59,7 @@ To change something later, press **Settings**. To see the intro again, press **H
 - It does not check that the street exists, or that the city matches the postcode.
 - Shopify decides how long its login lasts. If it expires, a button opens the login again.
 - "Open the labels together" takes up to 50 labels.
-- Labels contain customer data and stay in `~/.order-to-label/shipments` until you delete them. The Mac app also makes a copy to open it in Preview, and deletes it when you close the app.
+- Labels contain customer data and stay in `~/.order-to-label/shipments`. Labels of finished orders are deleted after 30 days, the next time you open the program. Correos can print them again. The Mac app also makes a copy to open it in Preview, and deletes it when you close the app.
 
 ## How the code is organised
 

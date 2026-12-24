@@ -81,6 +81,32 @@ class AddressTest(unittest.TestCase):
         self.assertEqual(codes(parcel_problems(parcel_from_order(order))), ["weight"])
         self.assertEqual(parcel_from_order(DemoShopify().order("1001"), 300)["grams"], 450)
 
+    def test_learns_the_weight(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        client, store = DemoShopify(), Store(Path(folder.name))
+        for order in client._orders.values():  # no weights in Shopify, and the same item in two orders
+            order["currentTotalWeight"] = "0"
+        client._orders["1003"]["lineItems"] = client._orders["1002"]["lineItems"]
+        client._orders["1005"]["lineItems"]["nodes"] += client._orders["1002"]["lineItems"]["nodes"]
+        service = mock.Mock(**{"register.side_effect": [CODE, CODE[:-1] + "2"], "label.return_value": b"%PDF"})
+        desk = Desk(client, service, store, False, "shop", 300)
+
+        def grams():
+            return {row["id"]: row["parcel"]["grams"] for row in desk.orders({})["orders"]}
+
+        def send(order_id, weight):
+            row = next(row for row in desk.orders({})["orders"] if row["id"] == order_id)
+            desk.ship({**row, "parcel": {**row["parcel"], "grams": weight}, "attempt": None})
+
+        self.assertEqual((grams()["1003"], grams()["1005"]), (600, 1200))
+        send("1001", 300)  # the guess was right, so there is nothing to learn
+        self.assertEqual(store.weights(), {})
+        send("1002", 500)
+        self.assertEqual((grams()["1003"], grams()["1005"]), (500, 1100))
+        (store.folder / "weights").write_text("[broken")
+        self.assertEqual(grams()["1003"], 600)
+
     def test_parcel_problems(self):
         good = parcel_from_order(DemoShopify().order("1001"))
         for change, expected in (
@@ -246,6 +272,19 @@ class ShippingTest(unittest.TestCase):
         order = {"id": "1001", "attempt": self.attempt("1001"), "moved": True}
         self.assertEqual(desk.ship(order)["record"]["state"], "done")
         self.correos.register.assert_called_once()
+
+    def test_old_labels_are_deleted(self):
+        self.ship()
+        self.correos.label.side_effect = [b"%PDF"]
+        self.correos.register.return_value = CODE[:-1] + "2"
+        with mock.patch.object(self.shopify, "add_tracking", side_effect=Stop("tracking_failed")):
+            self.fails("tracking_failed", "1002")
+        self.store.forget_labels()
+        self.assertTrue(self.store.path("1001", "pdf").exists())
+        self.store.forget_labels(days=-1)
+        self.assertFalse(self.store.path("1001", "pdf").exists())
+        self.assertEqual(self.store.read("1001")["state"], "done")  # the record stays, so it is never paid again
+        self.assertTrue(self.store.path("1002", "pdf").exists())  # not finished yet
 
     def test_private_files(self):
         self.ship()
