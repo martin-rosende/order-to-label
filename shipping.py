@@ -93,20 +93,27 @@ class Store:
     def forget_labels(self, days=30):
         """Labels hold customer data, so finished ones do not stay for ever. Correos can print them again."""
         for record in self.all():
-            if record["state"] == "done" and time.time() - record["time"] > days * 86400:
-                self.path(record["id"], "pdf").unlink(missing_ok=True)
+            try:
+                finished = self.path(record["id"], "json").stat().st_mtime
+                if record["state"] == "done" and time.time() - finished > days * 86400:
+                    self.path(record["id"], "pdf").unlink(missing_ok=True)
+            except OSError:
+                pass  # somebody has it open, so try again next time
 
     def weights(self):
         try:
             found = json.loads((self.folder / "weights").read_bytes())
-        except (FileNotFoundError, ValueError):
+        except (OSError, ValueError):
             return {}
         return found if isinstance(found, dict) else {}
 
-    def learn_weight(self, name, grams):
+    def learn_weight(self, content, grams):
         temporary = self.folder / "weights.tmp"
-        temporary.write_text(json.dumps({**self.weights(), name: grams}), encoding="utf-8")
-        os.replace(temporary, self.folder / "weights")
+        try:
+            temporary.write_text(json.dumps({**self.weights(), content: grams}), encoding="utf-8")
+            os.replace(temporary, self.folder / "weights")
+        except OSError:
+            pass  # the label is paid and saved, and this is only a help
 
     def sync_folder(self):
         if os.name == "posix":
