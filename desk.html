@@ -108,21 +108,21 @@ const T = {
     seeOrder: "Ver pedido en Shopify",
     route: (d, p) => `${d} es ${p}. Todo cuadra.`, routeBad: (d, p, o) => `${d} es ${p}, pero el pedido dice ${o || "otra cosa"}.`, routeCustoms: (d, p) => `${d} es ${p}. Pasa por aduana.`, routeNone: "Escribe un código postal español de 5 cifras.",
     create: "Crear etiqueta", sure: "¿Crear este envío?", sureAll: n => `¿Crear ${n} envíos?`, real: "Se creará un envío real en Correos, con cargo a tu contrato.", fake: "Es una demo. No se crea ni se paga nada.",
-    yes: "Sí, crear", cancel: "Cancelar", working: "Creando… no cierres esta página", stamp: "LISTO", done: "Etiqueta guardada y seguimiento añadido a Shopify.",
+    yes: "Sí, crear", cancel: "Cancelar", working: "Creando… no cierres esta página", stamp: "HECHO", done: "Etiqueta guardada y seguimiento añadido a Shopify.",
     next: "Siguiente pedido", copy: "Copiar código", copied: "Copiado", finish: "Terminar",
-    created: "El envío existe, pero falta guardar la etiqueta. Al terminar no se crea otro envío.", labelled: "La etiqueta está guardada. Falta añadir el seguimiento a Shopify.",
+    created: "El envío existe, pero falta guardar la etiqueta. Al terminar no se crea otro envío.", labelled: "La etiqueta está guardada. Ábrela y comprueba que es de este cliente. Al terminar, el seguimiento se añade a Shopify.",
     sending: "Correos no confirmó este envío", sendingShort: "Sin confirmar. Compruébalo", unfinished: "Falta un paso",
     sendingText: "Puede que el envío exista y se haya cobrado, o puede que no. No lo crees otra vez sin mirarlo antes en tu cuenta de Correos.",
     exists: "El envío está en Correos", tracking: "Código de seguimiento", useCode: "Usar este código", absent: "El envío no está en Correos",
-    checked: "Lo he buscado en mi cuenta de Correos y no aparece", unlock: "Volver a permitir el envío",
+    checked: "Lo he buscado en mi cuenta de Correos y no aparece", unlock: "Volver a permitir el envío", wait: h => `Búscalo a partir de las ${h}. Antes, Correos aún podría estar creándolo.`,
     p: { missing: f => `Falta: ${f.toLowerCase()}`, postcode: "El código postal no es español", province_mismatch: (f, d) => `El código postal es de ${d}. Corrige el código o la provincia`,
       phone: "El teléfono debe tener 9 cifras. También puedes dejarlo vacío", weight: "Escribe el peso, hasta 30.000 g", customs: "Canarias, Ceuta y Melilla necesitan papeles de aduana. Esta herramienta aún no los hace",
       country: (f, d) => `Solo se envía a España. Este pedido va a: ${d}`, cancelled: "El pedido está cancelado", unpaid: "El pedido no está pagado", not_waiting: "El pedido ya está enviado o en pausa en Shopify",
-      no_address: "El pedido no tiene dirección de envío", many_locations: "El pedido sale de varios almacenes", pickup: "El cliente recoge el pedido o es entrega local" },
+      no_address: "El pedido no tiene dirección de envío", too_big: "El pedido tiene demasiados artículos distintos. Envíalo a mano", many_locations: "El pedido sale de varios almacenes", pickup: "El cliente recoge el pedido o es entrega local" },
     e: { no_answer: "Correos no confirmó el envío. No lo repitas: sigue los pasos de abajo.", rejected: "Correos rechazó los datos y no creó el envío.", order_changed: "El pedido ha cambiado en Shopify. Pulsa Actualizar y revísalo.",
       has_problems: "El pedido todavía tiene algo que corregir. Pulsa Actualizar.", label_failed: "El envío existe, pero no llegó la etiqueta. Pulsa Terminar.", tracking_failed: "La etiqueta está guardada, pero Shopify no aceptó el seguimiento.",
-      login_failed: "Correos no aceptó las claves. Revísalas con setup.", shopify_login: "La sesión de Shopify ha caducado.", shopify_failed: "Shopify no respondió bien. Prueba a actualizar.", busy: "Este pedido ya ha cambiado. Pulsa Actualizar.", bad_code: "Ese código no es válido o ya es de otro pedido. Cópialo entero desde Correos.", too_soon: "Correos aún podría terminar el envío. Espera 10 minutos y búscalo otra vez.",
-      offline: "El programa se ha cerrado. Ábrelo otra vez desde el terminal.", other: "Algo ha fallado. Pulsa Actualizar." } },
+      login_failed: "Correos no aceptó las claves. Cierra el programa y ábrelo con la palabra setup al final.", shopify_login: "La sesión de Shopify ha caducado.", shopify_failed: "No se pudo hablar con Shopify. Pulsa Actualizar.", busy: "Este pedido ya ha cambiado. Pulsa Actualizar.", bad_code: "Ese código no es válido o ya es de otro pedido. Cópialo entero desde Correos.", too_soon: "Correos aún podría terminar el envío. Espera 10 minutos y búscalo otra vez.",
+      offline: "El programa se ha cerrado. Ábrelo otra vez.", other: "Algo ha fallado. Pulsa Actualizar." } },
   en: {
     demo: "Demo: nothing is real", refresh: "Refresh", connect: "Connect Shopify", other: "Español", loading: "Loading orders…",
     count: n => n === 1 ? "1 order to ship" : `${n} orders to ship`, empty: "All shipped. No orders left.",
@@ -134,21 +134,21 @@ const T = {
     seeOrder: "See order in Shopify",
     route: (d, p) => `${d} is ${p}. It all matches.`, routeBad: (d, p, o) => `${d} is ${p}, but the order says ${o || "something else"}.`, routeCustoms: (d, p) => `${d} is ${p}. It goes through customs.`, routeNone: "Type a Spanish postcode with 5 digits.",
     create: "Create label", sure: "Create this shipment?", sureAll: n => `Create ${n} shipments?`, real: "This creates a real Correos shipment, charged to your contract.", fake: "This is a demo. Nothing is created or paid.",
-    yes: "Yes, create", cancel: "Cancel", working: "Creating… keep this page open", stamp: "READY", done: "Label saved and tracking added to Shopify.",
+    yes: "Yes, create", cancel: "Cancel", working: "Creating… keep this page open", stamp: "DONE", done: "Label saved and tracking added to Shopify.",
     next: "Next order", copy: "Copy code", copied: "Copied", finish: "Finish",
-    created: "The shipment exists, but the label is not saved yet. Finishing does not create another one.", labelled: "The label is saved. Shopify still needs the tracking code.",
+    created: "The shipment exists, but the label is not saved yet. Finishing does not create another one.", labelled: "The label is saved. Open it and check that it is for this customer. Finishing adds the tracking code to Shopify.",
     sending: "Correos did not confirm this shipment", sendingShort: "Not confirmed. Check it", unfinished: "One step left",
     sendingText: "The shipment may exist and be charged, or it may not. Look in your Correos account before you create it again.",
     exists: "The shipment is in Correos", tracking: "Tracking code", useCode: "Use this code", absent: "The shipment is not in Correos",
-    checked: "I looked in my Correos account and it is not there", unlock: "Allow shipping again",
+    checked: "I looked in my Correos account and it is not there", unlock: "Allow shipping again", wait: h => `Look for it after ${h}. Before that, Correos may still be creating it.`,
     p: { missing: f => `Missing: ${f.toLowerCase()}`, postcode: "The postcode is not Spanish", province_mismatch: (f, d) => `This postcode is in ${d}. Fix the postcode or the province`,
       phone: "The phone needs 9 digits. You can also leave it empty", weight: "Type the weight, up to 30,000 g", customs: "The Canary Islands, Ceuta and Melilla need customs papers. This tool does not make them yet",
       country: (f, d) => `Only Spain is supported. This order goes to: ${d}`, cancelled: "The order is cancelled", unpaid: "The order is not paid", not_waiting: "The order is already shipped or on hold in Shopify",
-      no_address: "The order has no shipping address", many_locations: "The order ships from more than one location", pickup: "The order is a pickup or a local delivery" },
+      no_address: "The order has no shipping address", too_big: "The order has too many different items. Ship it by hand", many_locations: "The order ships from more than one location", pickup: "The order is a pickup or a local delivery" },
     e: { no_answer: "Correos did not confirm the shipment. Do not repeat it: follow the steps below.", rejected: "Correos rejected the data and did not create the shipment.", order_changed: "The order changed in Shopify. Press Refresh and check it.",
       has_problems: "The order still needs a fix. Press Refresh.", label_failed: "The shipment exists, but the label did not arrive. Press Finish.", tracking_failed: "The label is saved, but Shopify did not accept the tracking code.",
-      login_failed: "Correos did not accept the keys. Check them with setup.", shopify_login: "The Shopify session has expired.", shopify_failed: "Shopify did not answer well. Try to refresh.", busy: "This order has already changed. Press Refresh.", bad_code: "That code is not valid, or another order has it. Copy all of it from Correos.", too_soon: "Correos may still finish the shipment. Wait 10 minutes and look again.",
-      offline: "The program is closed. Open it again from the terminal.", other: "Something failed. Press Refresh." } } };
+      login_failed: "Correos did not accept the keys. Close the program and open it with the word setup at the end.", shopify_login: "The Shopify session has expired.", shopify_failed: "Could not reach Shopify. Press Refresh.", busy: "This order has already changed. Press Refresh.", bad_code: "That code is not valid, or another order has it. Copy all of it from Correos.", too_soon: "Correos may still finish the shipment. Wait 10 minutes and look again.",
+      offline: "The program is closed. Open it again.", other: "Something failed. Press Refresh." } } };
 
 let lang = localStorage.getItem("language") === "en" ? "en" : "es", t = T[lang];
 let data = null, current = null, busy = false, fresh = null;
@@ -192,8 +192,9 @@ async function connect() {
 async function load() {
   if (busy) return;
   busy = true; draw();
-  try { data = await api("/api/orders"); say(); } catch (failure) { say(failure); }
-  busy = false;
+  let failed = null;
+  try { data = await api("/api/orders"); } catch (failure) { failed = failure; }
+  busy = false; say(failed);
   if (data && !data.orders.some(order => order.id === current)) current = data.orders[0]?.id ?? null;
   draw();
 }
@@ -224,9 +225,9 @@ function drawQueue() {
 
 // The label is fetched first, so the click opens it without a pop-up warning.
 function labelLink(record, kind = "button") {
-  const link = el("a", { class: kind, target: "_blank", rel: "noopener" }, t.open);
+  const link = el("a", { class: kind, target: "_blank", rel: "noopener", hidden: true }, t.open);
   fetch(`/api/label/${record.id}`, { headers: { "X-Desk-Key": KEY } }).then(answer => answer.ok ? answer.blob() : null)
-    .then(blob => { if (blob) link.href = URL.createObjectURL(blob); }).catch(() => {});
+    .then(blob => { if (blob) { link.href = URL.createObjectURL(blob); link.hidden = false; } }).catch(() => {});
   return link;
 }
 
@@ -329,21 +330,23 @@ function finished(order) {
     el("div", { class: "end" }, el("div", { class: "group" }, labelLink(order.record), copy), next ? button(t.next, () => { current = next.id; say(); draw(); }, "main") : "")];
 }
 
-const halfway = order => el("div", { class: "stop" }, el("p", { class: "big" }, order.record.code), el("p", {}, t[order.record.state]), el("div", {}, button(t.finish, () => shipAll([order]), "main", busy)));
+const halfway = order => el("div", { class: "stop" }, el("p", { class: "big" }, order.record.code), el("p", {}, t[order.record.state]), el("div", { class: "group" }, order.record.state === "labelled" ? labelLink(order.record) : "", button(t.finish, () => shipAll([order]), "main", busy)));
 
 function unknown(order) {
   const code = el("input", { type: "text", class: "big", id: "code", autocomplete: "off", spellcheck: "false" }), looked = el("input", { type: "checkbox" });
   const send = async value => {
     busy = true; draw(); let failure = null;
     try { order.record = (await api("/api/resolve", { id: order.id, code: value, attempt: order.record.attempt })).record; } catch (problem) { failure = problem; }
-    busy = false; if (!failure && order.record) return shipAll([order]);
-    draw(); say(failure);
+    busy = false; draw(); say(failure);
   };
+  // Correos may still be working on it, so looking too early proves nothing.
+  const ready = (order.record.time + data.wait) * 1000, early = ready - Date.now();
+  if (early > 0) { looked.disabled = true; setTimeout(() => { looked.disabled = false; }, early); }
   const unlock = button(t.unlock, () => send(null), "", true);
   looked.addEventListener("change", () => { unlock.disabled = !looked.checked; });
   return el("div", { class: "stop" }, el("h3", {}, t.sending), el("p", {}, t.sendingText),
     el("div", { class: "choice" }, el("h3", {}, t.exists), el("label", { for: "code" }, t.tracking), code, button(t.useCode, () => send(code.value), "main", busy)),
-    el("div", { class: "choice" }, el("h3", {}, t.absent), el("label", { class: "tick" }, looked, t.checked), unlock));
+    el("div", { class: "choice" }, el("h3", {}, t.absent), early > 0 ? el("p", {}, t.wait(new Date(ready + 60000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }))) : "", el("label", { class: "tick" }, looked, t.checked), unlock));
 }
 
 $("refresh").addEventListener("click", load);

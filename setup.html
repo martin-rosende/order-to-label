@@ -48,7 +48,7 @@ const T = {
     SENDER_NAME: "Nombre", SENDER_STREET: "Calle", SENDER_NUMBER: "Número", SENDER_CITY: "Ciudad", SENDER_POSTCODE: "Código postal", SENDER_PHONE: "Teléfono, 9 cifras", SENDER_EMAIL: "Email",
     save: "Guardar y ver mis pedidos", saving: "Comprobando las claves…", wrong: "Revisa los campos marcados en rojo.",
     e: { shop_not_found: "No encuentro una tienda de Shopify en esa web. Prueba con la dirección que ves en tu navegador.", no_node: "Falta Node.js. Descárgalo de nodejs.org, instálalo y vuelve a abrir el programa.", install_failed: "No se pudo instalar la herramienta de Shopify. Mira tu conexión y prueba otra vez.",
-      shopify_login: "No se terminó de aprobar el acceso. Prueba otra vez.", shopify_failed: "Shopify no respondió bien. Prueba otra vez.", login_failed: "Correos no aceptó las claves de Correos ID. Cópialas otra vez.", offline: "El programa se ha cerrado. Ábrelo otra vez.", other: "Algo ha fallado. Prueba otra vez." } },
+      shopify_login: "No se terminó de aprobar el acceso. Prueba otra vez.", shopify_failed: "No se pudo hablar con Shopify. Prueba otra vez.", login_failed: "Correos no aceptó las claves de Correos ID. Cópialas otra vez.", finished: "Ya está configurado. Recarga esta página.", offline: "El programa se ha cerrado. Ábrelo otra vez.", other: "Algo ha fallado. Prueba otra vez." } },
   en: { other: "Español", title: "Two steps and you can ship", one: "1. Your shop", oneText: "Type your website. Shopify opens so you can approve access. The first time can take a minute.", oneDone: s => `Connected: ${s}`,
     shop: "Your website address", connect: "Connect Shopify", connecting: "Approve it in the Shopify window…",
     two: "2. Your Correos contract", twoText: "The keys are saved only on this computer.",
@@ -58,7 +58,7 @@ const T = {
     SENDER_NAME: "Name", SENDER_STREET: "Street", SENDER_NUMBER: "Number", SENDER_CITY: "City", SENDER_POSTCODE: "Postcode", SENDER_PHONE: "Phone, 9 digits", SENDER_EMAIL: "Email",
     save: "Save and see my orders", saving: "Checking the keys…", wrong: "Check the fields marked in red.",
     e: { shop_not_found: "There is no Shopify shop at that address. Try the address you see in your browser.", no_node: "Node.js is missing. Get it from nodejs.org, install it and open the program again.", install_failed: "Shopify's tool could not be installed. Check your connection and try again.",
-      shopify_login: "The access was not approved. Try again.", shopify_failed: "Shopify did not answer well. Try again.", login_failed: "Correos did not accept the Correos ID keys. Copy them again.", offline: "The program is closed. Open it again.", other: "Something failed. Try again." } } };
+      shopify_login: "The access was not approved. Try again.", shopify_failed: "Could not reach Shopify. Try again.", login_failed: "Correos did not accept the Correos ID keys. Copy them again.", finished: "The setup is done. Reload this page.", offline: "The program is closed. Open it again.", other: "Something failed. Try again." } } };
 let lang = localStorage.getItem("language") === "en" ? "en" : "es", t = T[lang], state = null, busy = "";
 
 function el(tag, props = {}, ...children) {
@@ -85,7 +85,7 @@ function field(name, text, wide = false) {
 const pair = (prefix, title, ...more) => [el("p", {}, el("strong", {}, title), ...more), el("div", { class: "grid" }, field(`${prefix}CLIENT_ID`, t.clientId), field(`${prefix}CLIENT_SECRET`, t.secret))];
 
 function draw() {
-  document.documentElement.lang = lang; $("language").textContent = t.other;
+  document.documentElement.lang = lang; $("language").textContent = t.other; $("language").lang = lang === "es" ? "en" : "es";
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t[node.dataset.t];
   $("one").classList.toggle("done", state.connected); $("shop-form").hidden = state.connected;
   $("one-text").textContent = state.connected ? t.oneDone(state.values.SHOPIFY_STORE) : t.oneText;

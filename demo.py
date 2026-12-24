@@ -41,6 +41,7 @@ class DemoShopify:
                 "displayFulfillmentStatus": "UNFULFILLED",
                 "currentTotalWeight": str(grams),
                 "lineItems": {
+                    "pageInfo": {"hasNextPage": False},
                     "nodes": [{
                         "title": title,
                         "variantTitle": variant,
@@ -61,10 +62,13 @@ class DemoShopify:
                 },
                 "fulfillments": [],
                 "fulfillmentOrders": {
+                    "pageInfo": {"hasNextPage": False},
                     "nodes": [{
                         "id": f"gid://shopify/FulfillmentOrder/{i}",
                         "status": "OPEN",
                         "deliveryMethod": {"methodType": "SHIPPING"},
+                        "lineItems": {"nodes": [{"id": f"gid://shopify/FulfillmentOrderLineItem/{i}",
+                                                 "remainingQuantity": quantity}]},
                     }]
                 },
             }
@@ -79,7 +83,7 @@ class DemoShopify:
     def order(self, order_id: str) -> dict:
         return deepcopy(self._orders[order_id])
 
-    def add_tracking(self, order: dict, target: str, code: str, notify: bool) -> None:
+    def add_tracking(self, order: dict, target: dict, code: str, notify: bool) -> None:
         order_id = order["id"].rsplit("/", 1)[-1]
         stored = self._orders[order_id]
         stored["displayFulfillmentStatus"] = "FULFILLED"
