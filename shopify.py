@@ -30,7 +30,9 @@ LIST = """query { orders(first: 50, sortKey: CREATED_AT,
 ONE = "query($id: ID!) { order(id: $id) { %s } }" % ORDER
 FULFILL = """mutation($fulfillment: FulfillmentInput!) { fulfillmentCreate(fulfillment: $fulfillment) {
   fulfillment { id } userErrors { message } } }"""
-SHOP = "query { shop { name email billingAddress { company address1 city zip phone } } }"
+# contactEmail is the public one. The other one is the private email of the owner.
+SHOP = "query { shop { name contactEmail billingAddress { company address1 city zip phone } } }"
+NO_ANALYTICS = {"SHOPIFY_CLI_NO_ANALYTICS": "1"}
 TRACKING_PAGE = "https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number="
 
 
@@ -47,7 +49,8 @@ class Shopify:
 
     def login(self):
         """Open the browser so the shop owner can approve access. Returns True if they did."""
-        with subprocess.Popen([self.cli, "store", "auth", "--store", self.store, "--scopes", SCOPES]) as self.waiting:
+        with subprocess.Popen([self.cli, "store", "auth", "--store", self.store, "--scopes", SCOPES],
+                              env={**os.environ, **NO_ANALYTICS}) as self.waiting:
             try:
                 return self.waiting.wait(timeout=600) == 0
             except subprocess.TimeoutExpired:
@@ -75,7 +78,7 @@ class Shopify:
                 if query.startswith("mutation"):
                     command.append("--allow-mutations")
                 result = subprocess.run(command, capture_output=True, timeout=90, encoding="utf-8",
-                                        env={**os.environ, "SHOPIFY_CLI_NO_ANALYTICS": "1"})
+                                        env={**os.environ, **NO_ANALYTICS})
             if result.returncode == 0:
                 answer = json.loads(result.stdout)
                 if "ACCESS_DENIED" in str(answer.get("errors")):
@@ -103,7 +106,7 @@ class Shopify:
     def add_tracking(self, order, target, code, notify):
         """target is what was packed: the fulfillment order and its items, saved before paying."""
         # A lost answer may hide a success, so look before adding it again.
-        if any(t["number"] == code for f in order["fulfillments"] if f["status"] != "CANCELLED" for t in f["trackingInfo"]):
+        if any(t["number"] == code for f in order["fulfillments"] if f["status"] == "SUCCESS" for t in f["trackingInfo"]):
             return
         if not any(f["id"] == target["fulfillmentOrderId"] and f["status"] == "OPEN" for f in order["fulfillmentOrders"]["nodes"]):
             raise Stop("tracking_failed", "Shopify closed this shipment. Add the code by hand")

@@ -2,7 +2,7 @@
 
 A shipping desk for small Shopify shops in Spain. It catches bad addresses, makes the Correos label with your own contract, and adds the tracking code to Shopify.
 
-![Fixing a wrong postcode and making a label in the demo](docs/demo.gif)
+![The short intro, then fixing a wrong postcode and making a label in the demo](docs/demo.gif)
 
 **Try it now.** You need Python 3.9 or newer. There is nothing to install and no keys to add.
 
@@ -10,7 +10,7 @@ A shipping desk for small Shopify shops in Spain. It catches bad addresses, make
 python3 order_to_label.py --demo
 ```
 
-The demo has seven made-up orders. One postcode is wrong, one street has no number, one needs customs papers, and one shipment gets no answer from Correos.
+A short intro shows what it does. Then the demo has seven made-up orders. One postcode is wrong, one street has no number, one needs customs papers, and one shipment gets no answer from Correos.
 
 > Status: the demo and the tests work. Reading real orders from Shopify works, also on the Basic plan. Making a real Correos label, printing several labels in one file and adding tracking are written, but not yet tested on a real order.
 
@@ -31,13 +31,13 @@ Unofficial project, not affiliated with Correos or Shopify.
 
 You need a Correos contract with API access and a Shopify shop on any plan.
 
-1. **Open it.** Double-click `Open order-to-label.command` on a Mac, or run `python3 order_to_label.py`. You can also build a Mac app that needs no Python (see below).
-2. **Connect your shop.** Type your website and approve access in Shopify. It finds your shop and copies your sender address. There is no Shopify app to create. If something is missing, it downloads Shopify's official tool and Node.js for you.
+1. **Open it.** Double-click `Open order-to-label.command` on a Mac, or run `python3 order_to_label.py`. You can also build a Mac app with its own window that needs no Python (see below).
+2. **Connect your shop.** Type your website and approve access in Shopify. It finds your shop and copies your sender address and public email. Check them before you save, because they go on the labels. There is no Shopify app to create. If something is missing, it downloads Shopify's official tool and Node.js for you.
 3. **Paste your Correos keys** and contract numbers.
 
 That is all, and you only do it once. After that, your paid orders are there each time you open it, with the address and weight filled in. Press **Create the ready labels** and confirm.
 
-To change something later, press **Settings**. To close it, press **Quit**. If you open it twice, you get the same page again.
+To change something later, press **Settings**. To see the intro again, press **How it works**. To close it, press **Quit**. If you open it twice, you get the same page again.
 
 ## Why it is safe
 
@@ -46,6 +46,7 @@ To change something later, press **Settings**. To close it, press **Quit**. If y
 - **It continues where it stopped.** If the shipment exists but the label or the tracking failed, only the missing step runs again.
 - **It checks the order again before paying.** If somebody shipped, changed or cancelled it, the tool stops.
 - **Your keys stay on your computer.** They are in `~/.order-to-label/.env`, outside this folder, and on Mac and Linux only your user can read them. There is no server in the middle.
+- **It tells you if the address changed after you paid.** The label has the old one, so you can decide before you finish.
 - **Other websites cannot use it.** The page answers only on your computer, with a new key each time it opens.
 - **It cannot change products, prices or customers.** You approve two permissions: read orders, and add shipments to them.
 
@@ -54,10 +55,11 @@ To change something later, press **Settings**. To close it, press **Quit**. If y
 - Mainland Spain and the Balearic Islands only. The rest of the EU comes next. The Canary Islands, Ceuta, Melilla and countries outside the EU need customs papers, so those orders are stopped.
 - One parcel per order, up to 30 kg.
 - Use it on one computer. Two computers do not share their records.
-- It does not check that the street exists.
+- On Linux, another user of the same computer could see the key of the page while the browser opens.
+- It does not check that the street exists, or that the city matches the postcode.
 - Shopify decides how long its login lasts. If it expires, a button opens the login again.
 - "Open the labels together" takes up to 50 labels.
-- Labels contain customer data and stay in `~/.order-to-label/shipments` until you delete them.
+- Labels contain customer data and stay in `~/.order-to-label/shipments` until you delete them. The Mac app also makes a copy to open it in Preview, and deletes it when you close the app.
 
 ## How the code is organised
 
@@ -70,12 +72,14 @@ To change something later, press **Settings**. To close it, press **Quit**. If y
 | `shipping.py` | Ships one order, step by step, and never twice |
 | `desk.py`, `pages/desk.html` | The shipping desk |
 | `setup.py`, `pages/setup.html` | The first-time setup |
+| `pages/intro.html` | The short intro |
 | `demo.py` | Made-up orders and a fake Correos |
+| `mac/window.swift` | The window of the Mac app |
 
 Run the tests with `python3 -m unittest`. They use no network.
 
 ## Build the Mac app
 
-With [uv](https://docs.astral.sh/uv) installed, run `./mac/build.sh`. It makes `dist/order-to-label.app` and a zip, for the same kind of Mac you build on (Apple silicon or Intel). The app is not signed with an Apple account, so on another Mac you must allow it once in System Settings, Privacy & Security.
+With [uv](https://docs.astral.sh/uv) and Apple's command line tools (`xcode-select --install`), run `./mac/build.sh`. It makes `dist/order-to-label.app` and a zip, for the same kind of Mac you build on (Apple silicon or Intel), with macOS 13 or newer. The app is not signed with an Apple account, so on another Mac you must allow it once in System Settings, Privacy & Security.
 
 Built with help from AI (Claude, Codex and Gemini). MIT license. The Archivo font has its own license, in `pages/archivo-LICENSE.txt`.

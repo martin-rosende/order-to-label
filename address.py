@@ -23,6 +23,8 @@ SERVICES = ("premium", "standard")
 TEXT_FIELDS = ("name", "lastName", "street", "number", "complement", "postcode", "city",
                "province", "phone", "email", "service")
 
+LONG_FIELDS = ("name", "lastName", "street", "number", "complement", "city", "email")
+
 # "Calle Mayor 12, 2 B" is street, number, rest. A number before "de" or "d'" is part of
 # the street name, as in "Calle 2 de Mayo 5" or "Avinguda 9 d'Octubre 14".
 NUMBER = re.compile(
@@ -57,16 +59,21 @@ def find_number(line):
 
 def split_street(line1, line2=""):
     """Return (street, number, complement). The user reviews the result."""
+    line1, line2 = " ".join(line1.split()), " ".join(line2.split())
     found = find_number(line1)
     if found:
         street, number, rest = found
         return street, number, ", ".join(part for part in (rest, line2) if part)
-    return find_number(f"{line1} {line2}".strip()) or (line1, "", line2)
+    found = find_number(f"{line1} {line2}".strip())
+    # In the second line "3 B" is more often floor 3, door B, so the user must type the number.
+    if found and not re.search(r"\d[\s-]?[a-z]$", found[1], re.IGNORECASE):
+        return found
+    return line1, "", line2
 
 
 def clean_parcel(raw):
     """Keep only the fields we know, as trimmed text. Used on everything the page sends."""
-    parcel = {key: " ".join(str(raw.get(key) or "").split())[:100] for key in TEXT_FIELDS}
+    parcel = {key: " ".join(str(raw.get(key) or "").split()) for key in TEXT_FIELDS}
     parcel["phone"] = clean_phone(parcel["phone"])
     try:
         parcel["grams"] = int(raw.get("grams") or 0)
@@ -125,6 +132,8 @@ def parcel_problems(parcel):
     """Problems the user can fix on the label."""
     found = [problem("missing", field)
              for field in ("name", "street", "number", "city") if not parcel[field]]
+    # Never cut a long text: the floor and the door are at the end.
+    found += [problem("too_long", field) for field in LONG_FIELDS if len(parcel[field]) > 100]
     real = province_of(parcel["postcode"])
     if not real:
         found.append(problem("postcode", "postcode"))

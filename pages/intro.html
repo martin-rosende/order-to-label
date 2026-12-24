@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es" data-step="0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>order-to-label</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="intro">
+<div class="bar"><strong><img src="/icon.png" alt="">order-to-label</strong><div class="glass"><button id="language" type="button"></button><button id="skip" type="button"></button></div></div>
+<div class="scene">
+  <div class="words" id="words" aria-live="polite"></div>
+  <div class="stage" id="stage" aria-hidden="true"><div class="tilt">
+    <div class="label copy a"></div><div class="label copy b"></div>
+    <div class="label main-label" id="label"></div>
+    <div class="glass card a"><b>Alba Tintero</b><small>#1001</small><small>28001 Madrid</small></div>
+    <div class="glass card c"><b>Clara Pincel</b><small>#1003</small><small>07001 Palma</small></div>
+    <div class="glass card b"><b>Diego Cuaderno</b><small>#1004</small><small>08004 Madrid</small></div>
+    <button class="main big press" type="button" tabindex="-1" id="press"></button>
+    <div class="glass note"><img src="/icon.png" alt=""><b id="note"></b><small id="note-text"></small></div>
+    <div class="glass stop" id="stop"></div>
+  </div></div>
+</div>
+<div class="steps"><button id="back" type="button" class="quiet"></button><div class="dots" id="dots" aria-hidden="true"></div><div class="group"><button id="try" type="button" class="big"></button><button id="next" type="button" class="main big"></button></div></div>
+</main>
+<script nonce="__NONCE__">
+"use strict";
+const KEY = "__KEY__", $ = id => document.getElementById(id), root = document.documentElement;
+const T = {
+  es: { other: "English", skip: "Saltar", back: "Atrás", next: "Siguiente", start: "Empezar", try: "Probar con pedidos inventados", failed: "No se ha podido abrir. Prueba otra vez",
+    press: "Crear etiqueta", note: "Tu pedido va en camino", noteText: "Tu tienda, seguimiento de Correos", stop: "Esta etiqueta ya está hecha",
+    bad: "08 es Barcelona, pero el pedido dice Madrid.", good: "28 es Madrid. Todo cuadra.",
+    scenes: [["Del pedido a la etiqueta en dos clics", "Recoge tus pedidos de Shopify, crea la etiqueta de Correos y añade el seguimiento. Sin copiar ni pegar nada."],
+      ["Tus pedidos ya están aquí", "Se conecta a tu tienda y rellena el nombre, la dirección y el peso. Los pedidos nuevos aparecen solos."],
+      ["Ve el error antes de pagarlo", "Los dos primeros números del código postal son la provincia. Si no cuadran con el pedido, te avisa."],
+      ["Un botón y sale la etiqueta", "Crea el envío con tu propio contrato de Correos. Una etiqueta o todas las que estén listas."],
+      ["El cliente sabe dónde está su paquete", "El código de seguimiento se añade a Shopify, y Shopify puede avisar al cliente por email."],
+      ["Sin envíos repetidos", "Si Correos no responde, el pedido se bloquea hasta que lo compruebes. Tus claves se guardan solo en este ordenador."]] },
+  en: { other: "Español", skip: "Skip", back: "Back", next: "Next", start: "Start", try: "Try it with made-up orders", failed: "It did not open. Try again",
+    press: "Create label", note: "Your order is on its way", noteText: "Your shop, Correos tracking", stop: "This label is already made",
+    bad: "08 is Barcelona, but the order says Madrid.", good: "28 is Madrid. It all matches.",
+    scenes: [["From order to label in two clicks", "It reads your Shopify orders, makes the Correos label and adds the tracking code. You copy and paste nothing."],
+      ["Your orders are already here", "It connects to your shop and fills in the name, the address and the weight. New orders show up by themselves."],
+      ["See the mistake before you pay for it", "The first two digits of a Spanish postcode are the province. If they do not match the order, it tells you."],
+      ["One button and the label is ready", "It makes the shipment with your own Correos contract. One label, or all the ready ones."],
+      ["The customer knows where the parcel is", "The tracking code is added to Shopify, and Shopify can email the customer."],
+      ["No repeated shipments", "If Correos does not answer, the order is blocked until you check it. Your keys are saved only on this computer."]] } };
+let lang = localStorage.getItem("language") === "en" ? "en" : "es", t = T[lang], step = 0, timers = [];
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) node.setAttribute(name, value);
+  node.append(...children); return node;
+}
+function svg(kind, box, parts) {
+  const make = (tag, props) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(props)) node.setAttribute(k, v); return node; };
+  const node = make("svg", { viewBox: box, class: kind, preserveAspectRatio: kind ? "xMidYMid" : "none" });
+  node.append(...parts.map(([tag, props]) => make(tag, props))); return node;
+}
+const CODE = "DEMO000000000000000001", bits = [...CODE].map(c => (c.charCodeAt(0) * 37 % 2048 | 1024).toString(2)).join("");
+const lines = [...bits].flatMap((bit, x) => bit === "1" ? [["rect", { x, width: 1.02, height: 10 }]] : []);
+
+// Each digit that changes has the old one on top of the new one, and rolls.
+const digit = (old, now) => el("span", { class: old === now ? "roll" : "roll moves" }, el("b", {}, old), ...(old === now ? [] : [el("b", {}, now)]));
+function fill(label) {
+  label.replaceChildren(el("div", { class: "top" }, el("span", {}, "#1004"), el("span", {}, "Paq Premium, 320 g")),
+    el("div", { class: "to" }, el("h2", {}, "Diego Cuaderno"), "Carrer del Torn 5"),
+    el("div", { class: "route" }, el("div", { class: "code" }, el("span", {}, digit("0", "2"), digit("8", "8")), "004"), el("p", {}, el("b", {}, "Madrid"), el("span", { class: "says" }, t.good))),
+    el("div", { class: "bars" }, svg("", `0 0 ${bits.length} 10`, lines), el("p", {}, CODE)),
+    svg("seal", "0 0 58 58", [["circle", { cx: 29, cy: 29, r: 29 }], ["path", { d: "M17 30l8.5 8.5L42 21" }]]));
+}
+const right = yes => { $("label").querySelector(".route").classList.toggle("wrong", !yes); $("label").querySelector(".says").textContent = yes ? t.good : t.bad; root.dataset.mood = yes ? "ready" : "fix"; };
+
+// What happens inside each scene, and when.
+const scenes = {
+  2: () => { right(false); later(2100, () => right(true)); },
+  3: () => { later(900, () => root.classList.add("press-now")); later(1080, () => { root.classList.remove("press-now"); root.classList.add("made"); root.dataset.mood = "done"; }); },
+  4: () => { root.classList.add("made"); root.dataset.mood = "done"; later(500, () => root.classList.add("sent")); },
+  5: () => { root.classList.add("made"); root.dataset.mood = "done"; later(500, () => root.classList.add("twice")); },
+};
+const later = (wait, action) => timers.push(setTimeout(action, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : wait));
+
+function show(to) {
+  step = to; timers.forEach(clearTimeout); timers = [];
+  root.classList.remove("press-now", "made", "sent", "twice");
+  root.dataset.step = step; right(true); scenes[step]?.();
+  const [title, text] = t.scenes[step], last = step === t.scenes.length - 1;
+  $("words").replaceChildren(el("h1", {}, ...title.split(" ").flatMap((word, i) => { const node = el("span", {}, word); node.style.setProperty("--wait", `${i * .05}s`); return [node, " "]; })),
+    el("p", {}, (() => { const node = el("span", {}, text); node.style.setProperty("--wait", ".3s"); return node; })()));
+  $("dots").replaceChildren(...t.scenes.map((_, i) => el("i", i === step ? { class: "on" } : {})));
+  $("back").style.visibility = step ? "visible" : "hidden"; $("try").hidden = !last; $("next").textContent = last ? t.start : t.next;
+}
+function draw() {
+  root.lang = lang; $("language").textContent = t.other; $("language").lang = lang === "es" ? "en" : "es";
+  for (const name of ["skip", "back", "try", "press", "note", "stop"]) $(name).textContent = t[name];
+  $("note-text").textContent = t.noteText;
+  for (const label of document.querySelectorAll(".label")) fill(label);
+  show(step);
+}
+const leave = () => { localStorage.setItem("intro", "seen"); location.replace(`/?key=${KEY}`); };
+const next = () => step < t.scenes.length - 1 ? show(step + 1) : leave();
+$("next").addEventListener("click", next);
+$("back").addEventListener("click", () => { show(Math.max(0, step - 1)); if (!step) $("next").focus(); });
+$("skip").addEventListener("click", leave);
+$("try").addEventListener("click", async () => {
+  // Leave only if the demo is open. The next page could show real orders to somebody who thinks they are made up.
+  const answer = await fetch("/api/demo-screen", { method: "POST", headers: { "X-Desk-Key": KEY, "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+  answer?.ok ? leave() : $("try").textContent = t.failed;
+});
+$("language").addEventListener("click", () => { lang = lang === "es" ? "en" : "es"; t = T[lang]; localStorage.setItem("language", lang); draw(); });
+addEventListener("keydown", event => { if (event.key === "Enter" && event.target === document.body) next(); if (event.key === "ArrowRight" && step < t.scenes.length - 1) next(); if (event.key === "ArrowLeft" && step) show(step - 1); if (event.key === "Escape") leave(); });
+$("stage").addEventListener("pointermove", event => { const box = $("stage").getBoundingClientRect(); root.style.setProperty("--rx", (event.clientX - box.left) / box.width * 2 - 1); root.style.setProperty("--ry", (event.clientY - box.top) / box.height * 2 - 1); });
+$("stage").addEventListener("pointerleave", () => { root.style.setProperty("--rx", 0); root.style.setProperty("--ry", 0); });
+draw();
+</script>
+</body>
+</html>

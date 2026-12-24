@@ -36,7 +36,7 @@ def shipment(settings, reference, parcel):
             name=parcel["name"], lastName1=parcel["lastName"], address=parcel["street"],
             number=parcel["number"], addressComplement=parcel["complement"], locality=parcel["city"],
             province=parcel["postcode"][:2], cp=parcel["postcode"], country="ESP",
-            contactPhone=parcel["phone"], smsNumber=parcel["phone"], email=parcel["email"],
+            contactPhone=parcel["phone"], smsNumber=parcel["phone"] if parcel["phone"][:1] in "67" else "", email=parcel["email"],
             language="spa"),
         "packages": [{"packageWeightGrams": str(parcel["grams"]), "clientReference": reference}],
     }]}
