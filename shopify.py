@@ -18,7 +18,8 @@ VERSION = "2026-10"
 SCOPES = "read_orders,write_merchant_managed_fulfillment_orders"
 ORDER = """
   id name note updatedAt cancelledAt email displayFinancialStatus displayFulfillmentStatus currentTotalWeight
-  lineItems(first: 50) { pageInfo { hasNextPage } nodes { title variantTitle currentQuantity } }
+  lineItems(first: 50) { pageInfo { hasNextPage } nodes { title variantTitle sku currentQuantity } }
+  shippingLine { title }
   shippingAddress { firstName lastName company address1 address2 zip city provinceCode countryCodeV2 phone }
   fulfillments(first: 20) { status trackingInfo(first: 10) { number } }
   fulfillmentOrders(first: 10) { pageInfo { hasNextPage } nodes { id status deliveryMethod { methodType }

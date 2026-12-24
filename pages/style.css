@@ -71,6 +71,8 @@ button:disabled { background: var(--off); color: var(--soft); box-shadow: none; 
 .choice label { position: relative; display: grid; place-items: center; min-height: 36px; padding: 0 8px; border-radius: 99px; text-align: center; cursor: pointer; }
 .choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .choice label:has(:checked) { background: var(--lift); font-weight: 600; box-shadow: inset 0 1px 0 var(--shine), 0 2px 6px var(--shade); }
+@media (prefers-color-scheme: dark) { .choice label:has(:checked) { background: #FFFFFF3D; } }
+.chosen { margin-top: 8px; font-size: 14px; color: var(--soft); overflow-wrap: anywhere; }
 .choice label:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: 2px; }
 
 /* Desk */

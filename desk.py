@@ -3,7 +3,7 @@
 import re
 import time
 
-from address import PROVINCES, clean_parcel, item_name, order_problems, parcel_from_order, parcel_problems
+from address import PROVINCES, clean_parcel, content_of, item_name, order_problems, parcel_from_order, parcel_problems
 from net import Stop
 from shipping import LATE, LOCK, address_mark, resolve, ship
 
@@ -47,7 +47,7 @@ class Desk:
                 try:
                     orders.append(self.shopify.order(order_id))
                 except Stop:  # one order that cannot be read must not hide the rest
-                    rows.append({"id": order_id, "name": record["name"], "updatedAt": "", "items": [], "note": "",
+                    rows.append({"id": order_id, "name": record["name"], "updatedAt": "", "items": [], "note": "", "chosen": "",
                                  "adminUrl": self.admin_url(order_id), "estimated": False,
                                  "parcel": clean_parcel({}), "record": record, "problems": [], "moved": False})
         for order in orders:
@@ -61,7 +61,7 @@ class Desk:
                 "id": order_id, "name": order["name"], "updatedAt": order["updatedAt"],
                 "adminUrl": self.admin_url(order_id),
                 "estimated": parcel["grams"] > 0 and not int(order["currentTotalWeight"] or 0),
-                "note": order["note"] or "",
+                "note": order["note"] or "", "chosen": (order["shippingLine"] or {}).get("title") or "",
                 "items": [{"title": item_name(item), "quantity": item["currentQuantity"]}
                           for item in order["lineItems"]["nodes"] if item["currentQuantity"]],
                 "parcel": parcel, "record": record,
@@ -111,23 +111,12 @@ class Desk:
     def ship(self, body):
         order_id, parcel = str(body.get("id")), parcel_of(body)
         with self.lock:
-            new = self.store.read(order_id) is None
             record = ship(order_id, parcel, body.get("updatedAt"), body.get("notify") is True, body.get("attempt"),
                           self.shopify, self.correos, self.store, body.get("moved") is True)
-            if new:
-                self.learn_weight(self.seen.get(order_id), parcel["grams"])
+            order = self.seen.get(order_id)
+            if body.get("weighed") is True and order and content_of(order):
+                self.store.learn_weight(content_of(order), parcel["grams"])
             return {"record": record}
-
-    def learn_weight(self, order, grams):
-        """If the user corrected the guess and all the items are the same, remember what one weighs."""
-        items = [item for item in order["lineItems"]["nodes"] if item["currentQuantity"]] if order else []
-        if len(items) != 1 or int(order["currentTotalWeight"] or 0):
-            return
-        if grams != parcel_from_order(order, self.item_grams, self.store.weights())["grams"]:
-            try:
-                self.store.learn_weight(item_name(items[0]), max(1, round(grams / items[0]["currentQuantity"])))
-            except OSError:
-                pass  # the label is paid and saved, and the weight is only a help
 
     def resolve(self, body):
         # The code must be sent, even as null. A missing one must never mean "it is not there".
