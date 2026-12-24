@@ -8,8 +8,8 @@ import os
 import random
 import sys
 import tempfile
-import threading
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from app.address import parcel_from_order
@@ -99,23 +99,24 @@ def act(dice, shopify, correos, store, desk):
     body = {"id": order_id, "updatedAt": order["updatedAt"], "parcel": parcel_from_order(order, 300), "notify": True,
             "attempt": "old" if old_tab else record and record["attempt"], "moved": dice.random() < .5}
 
-    def ship():
+    def ship(_):
         try:
             desk.ship(dict(body))
         except (Stop, Crash, OSError):
             pass
 
-    clicks = [threading.Thread(target=ship) for _ in range(4 if dice.random() < .2 else 1)]
-    for click in clicks:
-        click.start()
-    for click in clicks:
-        click.join()
+    with ThreadPoolExecutor(4) as pool:  # any other error comes out here and stops the simulation
+        list(pool.map(ship, range(4 if dice.random() < .2 else 1)))
 
 
 def check(seed, shopify, correos, store):
     where = f"shop {seed}: {correos.paid}"
     assert max(Counter(order for order, _ in correos.paid).values(), default=0) <= 1, f"paid twice, {where}"
     assert all(store.read(order) for order, _ in correos.paid), f"paid and forgotten, {where}"
+    for record in store.all():
+        shipment = record["id"], record["code"]
+        assert record["state"] == "sending" or shipment in correos.paid, f"code lost, {where}"
+        assert record["state"] != "done" or shipment in shopify.tracked, f"finished without tracking, {where}"
     assert set(shopify.tracked) <= set(correos.paid), f"wrong tracking code, {where}"
     assert len(shopify.tracked) == len(set(shopify.tracked)), f"tracking added twice, {where}"
 
@@ -137,6 +138,7 @@ def simulate(shops):
                 check(seed, shopify, correos, store)
             paid += len(correos.paid)
             done += sum(record["state"] == "done" for record in store.all())
+    assert done > shops, "almost nothing was shipped, so this proves nothing"
     return f"{shops * ACTIONS:,} actions, {paid:,} orders paid once, 0 paid twice, {done:,} finished"
 
 
