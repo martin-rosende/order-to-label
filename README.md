@@ -29,9 +29,13 @@ Unofficial project, not affiliated with Correos or Shopify.
 
 You need a Correos contract with API access, a Shopify shop on any plan, and [Node.js](https://nodejs.org) for Shopify's official tool.
 
-1. Run `python3 order_to_label.py setup`. It asks for your Correos keys and sender address, offers to install Shopify's tool, and opens Shopify so you can approve access. There is no Shopify app to create.
-2. Run `python3 order_to_label.py`. Your paid orders are there, with the address and weight filled in.
-3. Press **Create the ready labels** and confirm. Only orders with a problem need your attention.
+1. Double-click **Open order-to-label.command** on a Mac, or run `python3 order_to_label.py`.
+2. Type your website and approve access in Shopify. It finds your shop and copies your sender address. There is no Shopify app to create.
+3. Paste your Correos keys and contract numbers.
+
+That is all, and you only do it once. After that, your paid orders are there each time you open it, with the address and weight filled in. Press **Create the ready labels** and confirm.
+
+To change something later, run `python3 order_to_label.py setup`.
 
 ## Why it is safe
 
@@ -48,7 +52,7 @@ You need a Correos contract with API access, a Shopify shop on any plan, and [No
 - One parcel per order, up to 30 kg.
 - Use it on one computer. Two computers do not share their records.
 - It does not check that the street exists.
-- Shopify decides how long its login lasts. If it expires, the tool opens the login again when you start it.
+- Shopify decides how long its login lasts. If it expires, a button opens the login again.
 - Labels contain customer data and stay in `~/.order-to-label/shipments` until you delete them.
 
 ## How the code is organised
@@ -59,6 +63,7 @@ You need a Correos contract with API access, a Shopify shop on any plan, and [No
 | `shopify.py`, `correos.py` | Talk to each service |
 | `shipping.py` | Ships one order, step by step, and never twice |
 | `desk.py`, `desk.html` | The local page |
+| `setup.py`, `setup.html` | The first-time setup page |
 | `demo.py` | Made-up orders and a fake Correos |
 
 Run the tests with `python3 -m unittest`. They use no network.
