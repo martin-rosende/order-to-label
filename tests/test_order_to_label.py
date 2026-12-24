@@ -667,12 +667,12 @@ class DeskTest(unittest.TestCase):
             self.assertEqual((end.exception.code, output.getvalue()), (3, link + "\n"))
             # Somebody who asks for the demo must never get the real orders.
             with mock.patch.object(sys, "argv", ["x", "--demo"]), mock.patch("webbrowser.open") as browser:
-                with self.assertRaisesRegex(SystemExit, "already open"):
+                with self.assertRaisesRegex(SystemExit, "ya está abierto"):
                     order_to_label.main()
                 browser.assert_not_called()
             # After a crash the old link stays, and another program may be using the port.
             (self.app.home / "link").write_text(f"http://{HOSTS[0]}/?key=old")
-            with self.assertRaisesRegex(SystemExit, "Another program"):
+            with self.assertRaisesRegex(SystemExit, "Otro programa"):
                 order_to_label.main()
 
     def test_quit_does_not_wait_for_idle_connections(self):

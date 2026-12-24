@@ -25,6 +25,6 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $out = "" | & cmd /c '"Open order-to-label.bat" --wrong' 2>&1 | Out-String
-          if ($out -notmatch 'Ship Shopify orders') { throw $out }
+          $out = "" | & cmd /c '"Abrir order-to-label.bat" --wrong' 2>&1 | Out-String
+          if ($out -notmatch 'pedidos de Shopify con tu propio contrato') { throw $out }
           exit 0
