@@ -9,8 +9,8 @@ from net import NETWORK_ERRORS, Stop, post
 TOKEN_URL = "https://apioauthcid.correos.es/Api/Authorize/Token"
 API = "https://api1.correos.es/"
 PRODUCTS = {"premium": "PADXA", "standard": "PAFXB"}
-# These 4xx answers can come from something between us and Correos after it did the work.
-UNCLEAR = (408, 409, 425, 429)
+# Only these answers prove that Correos created nothing. Any other error is treated as unknown.
+REJECTED = (400, 401, 422)
 
 
 def shipment(settings, reference, parcel):
@@ -72,7 +72,7 @@ class Correos:
         """Create a real, paid shipment. Only Stop("rejected") means nothing was created."""
         status, body = self.call("admissions/preregister/api/v1/delivery",
                                  shipment(self.settings, reference, parcel))
-        if 400 <= status < 500 and status not in UNCLEAR and body:
+        if status in REJECTED and body:
             raise Stop("rejected", json.dumps(body, ensure_ascii=False)[:600])
         return body["shipments"][0]["packages"][0]["packageCode"]
 

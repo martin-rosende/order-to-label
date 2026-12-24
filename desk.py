@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from address import PROVINCES, clean_parcel, order_problems, parcel_from_order, parcel_from_text, parcel_problems
 from net import Stop
-from shipping import resolve, ship
+from shipping import LATE, resolve, ship
 
 # The port is fixed on purpose: a second copy cannot start, so two copies never ship the same order.
 PORT = 8765
@@ -29,15 +29,23 @@ class Desk:
         self.lock = threading.Lock()
         self.seen = {}
 
+    def admin_url(self, order_id):
+        return f"https://admin.shopify.com/store/{self.store_name}/orders/{order_id}"
+
     def orders(self, _):
         orders, more = self.shopify.orders()
         records = {record["id"]: record for record in self.store.all()}
         listed = {order["id"].rsplit("/", 1)[1] for order in orders}
+        rows = []
         # An unfinished shipment must stay in view, even if the order left Shopify's list.
         for order_id, record in records.items():
             if record["state"] != "done" and order_id not in listed:
-                orders.append(self.shopify.order(order_id))
-        rows = []
+                try:
+                    orders.append(self.shopify.order(order_id))
+                except Stop:  # one order that cannot be read must not hide the rest
+                    rows.append({"id": order_id, "name": record["name"], "updatedAt": "", "items": [],
+                                 "adminUrl": self.admin_url(order_id), "addressHidden": False,
+                                 "parcel": clean_parcel({}), "record": record, "problems": []})
         for order in orders:
             order_id = order["id"].rsplit("/", 1)[1]
             record = records.get(order_id)
@@ -47,7 +55,7 @@ class Desk:
             parcel = parcel_from_order(order)
             rows.append({
                 "id": order_id, "name": order["name"], "updatedAt": order["updatedAt"],
-                "adminUrl": f"https://admin.shopify.com/store/{self.store_name}/orders/{order_id}",
+                "adminUrl": self.admin_url(order_id),
                 "addressHidden": order.get("addressHidden", False),
                 "items": [{"title": " · ".join(filter(None, (item["title"], item["variantTitle"]))),
                            "quantity": item["currentQuantity"]}
@@ -78,7 +86,8 @@ class Desk:
         code = body["code"]
         with self.lock:
             return {"record": resolve(str(body.get("id")),
-                                      code if code is None else "".join(str(code).split()).upper(), self.store)}
+                                      code if code is None else "".join(str(code).split()).upper(),
+                                      body.get("attempt"), self.store, 0 if self.demo else LATE)}
 
 
 def parcel_of(body):

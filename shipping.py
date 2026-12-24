@@ -11,10 +11,14 @@ Each order has one small record on disk, and it only moves forward:
 import json
 import os
 import re
+import secrets
 import time
 
 from address import order_problems, parcel_problems
 from net import Stop
+
+# Correos may still finish a slow request, so "it is not there" only counts after this many seconds.
+LATE = 600
 
 
 class Store:
@@ -39,7 +43,7 @@ class Store:
         except ValueError:
             # A damaged record still proves that somebody tried.
             return {"id": order_id, "name": order_id, "state": "sending", "code": None,
-                    "notify": False, "time": 0}
+                    "target": None, "notify": False, "time": 0, "attempt": None}
 
     def all(self):
         return [self.read(path.stem) for path in self.folder.glob("*.json")]
@@ -100,7 +104,7 @@ def ship(order_id, parcel, updated_at, notify, shopify, correos, store):
         store.save(order_id, "pdf", correos.label(record["code"]))
         store.update(record, state="labelled")
     if record["state"] == "labelled":
-        shopify.add_tracking(shopify.order(order_id), record["code"], record["notify"])
+        shopify.add_tracking(shopify.order(order_id), record["target"], record["code"], record["notify"])
         store.update(record, state="done")
     return record
 
@@ -114,7 +118,8 @@ def register(order_id, parcel, updated_at, notify, shopify, correos, store):
         raise Stop("has_problems")
     correos.login()
     record = {"id": order_id, "name": order["name"], "state": "sending", "code": None,
-              "notify": notify, "time": int(time.time())}
+              "target": next(f["id"] for f in order["fulfillmentOrders"]["nodes"] if f["status"] == "OPEN"),
+              "notify": notify, "time": int(time.time()), "attempt": secrets.token_hex(8)}
     store.start(record)
     try:
         code = correos.register(order["name"].lstrip("#"), parcel)
@@ -128,20 +133,27 @@ def register(order_id, parcel, updated_at, notify, shopify, correos, store):
         raise Stop("no_answer", type(error).__name__)
     if not valid_code(code):
         raise Stop("no_answer", "Correos sent no tracking code")
-    print(f"{order['name']}: {code}", flush=True)  # kept on screen in case the disk is full
-    store.update(record, state="created", code=code)
+    try:
+        store.update(record, state="created", code=code)
+    except OSError:
+        raise Stop("no_answer", f"The disk failed. Write down this code: {code}")
     return record
 
 
-def resolve(order_id, code, store):
-    """The user looked in Correos and tells us if the shipment exists."""
+def resolve(order_id, code, attempt, store, wait=LATE):
+    """The user looked in Correos and tells us if the shipment exists.
+
+    attempt stops an old browser tab from answering for a newer try.
+    """
     record = store.read(order_id)
-    if not record or record["state"] != "sending":
+    if not record or record["state"] != "sending" or record["attempt"] != attempt:
         raise Stop("busy")
     if code is None:
+        if time.time() - record["time"] < wait:
+            raise Stop("too_soon")
         store.remove(order_id)
         return None
-    if not valid_code(code):
+    if not valid_code(code) or any(other["code"] == code for other in store.all()):
         raise Stop("bad_code")
     store.update(record, state="created", code=code)
     return record
