@@ -21,7 +21,7 @@ ORDER = """
   lineItems(first: 50) { pageInfo { hasNextPage } nodes { title variantTitle sku currentQuantity } }
   shippingLine { title }
   shippingAddress { firstName lastName company address1 address2 zip city provinceCode countryCodeV2 phone }
-  fulfillments(first: 20) { status trackingInfo(first: 10) { number } }
+  fulfillments(first: 20) { id status trackingInfo(first: 10) { number } }
   fulfillmentOrders(first: 10) { pageInfo { hasNextPage } nodes { id status deliveryMethod { methodType }
     lineItems(first: 50) { nodes { id remainingQuantity } } } }
 """
@@ -30,6 +30,8 @@ LIST = """query { orders(first: 50, sortKey: CREATED_AT,
   pageInfo { hasNextPage } nodes { %s } } }""" % ORDER
 ONE = "query($id: ID!) { order(id: $id) { %s } }" % ORDER
 FULFILL = """mutation($fulfillment: FulfillmentInput!) { fulfillmentCreate(fulfillment: $fulfillment) {
+  fulfillment { id } userErrors { message } } }"""
+UNFULFILL = """mutation($id: ID!) { fulfillmentCancel(id: $id) {
   fulfillment { id } userErrors { message } } }"""
 # contactEmail is the public one. The other one is the private email of the owner.
 SHOP = "query { shop { name contactEmail billingAddress { company address1 city zip phone } } }"
@@ -119,3 +121,11 @@ class Shopify:
         result = data["fulfillmentCreate"]
         if result["userErrors"] or not result["fulfillment"]:
             raise Stop("tracking_failed", "; ".join(e["message"] for e in result["userErrors"]))
+
+    def remove_tracking(self, order, code):
+        """Undo add_tracking, so the order waits to be shipped again. Shopify does not email the customer."""
+        for sent in order["fulfillments"]:
+            if sent["status"] == "SUCCESS" and any(track["number"] == code for track in sent["trackingInfo"]):
+                result = self.ask(UNFULFILL, {"id": sent["id"]})["fulfillmentCancel"]
+                if result["userErrors"] or not result["fulfillment"]:
+                    raise Stop("untrack_failed", "; ".join(e["message"] for e in result["userErrors"]))

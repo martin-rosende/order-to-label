@@ -90,6 +90,8 @@ button:disabled { background: var(--off); color: var(--soft); box-shadow: none; 
 .orders small { font-size: 13px; } .orders small:nth-child(even) { text-align: right; }
 .queue .note { padding: 8px 12px; font-size: 13px; color: var(--soft); }
 .today { margin: 8px 12px 0; padding-top: 12px; border-top: 1px solid var(--line); } .today h2 { font-size: 13px; color: var(--soft); font-weight: 550; }
+.today summary { cursor: pointer; font-size: 13px; color: var(--soft); font-weight: 550; }
+.today .quiet + .quiet { margin-left: 0; color: var(--soft); }
 .today li { display: flex; justify-content: space-between; align-items: center; font-variant-numeric: tabular-nums; } .today .quiet { margin-right: -12px; }
 
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; margin-bottom: 18px; }
@@ -141,6 +143,7 @@ button:disabled { background: var(--off); color: var(--soft); box-shadow: none; 
 
 #say:not(:empty) { position: sticky; top: 12px; z-index: 3; margin-bottom: 16px; }
 #say p { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; min-height: 52px; padding: 7px 8px 7px 22px; border-radius: 26px; background: #B3131B; color: #FFF; font-weight: 550; overflow-wrap: anywhere; box-shadow: inset 0 1px 0 #FFFFFF59, 0 16px 34px -14px #B3131B; }
+#say .fine { background: #0B6B3A; box-shadow: inset 0 1px 0 #FFFFFF59, 0 16px 34px -14px #0B6B3A; }
 #say button { background: #FFF; color: #8E0F16; box-shadow: none; }
 dialog { width: min(500px, calc(100vw - 28px)); max-height: calc(100vh - 28px); padding: 26px; color: var(--ink); } dialog.glass { background: var(--sheet); border-radius: 30px; }
 dialog::backdrop { background: #0B1A2959; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }

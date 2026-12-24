@@ -6,6 +6,12 @@ Each order has one small record on disk, and it only moves forward:
   created   Correos gave us a tracking code.
   labelled  the label PDF is saved.
   done      Shopify has the tracking code.
+
+The user can void a shipment that has a code. The record is deleted at the end, so the order can be
+shipped again:
+
+  voiding   written before we ask Correos. If it stays here, the label must not be used.
+  voided    Correos cancelled it, but Shopify may still have the code.
 """
 
 import hashlib
@@ -153,6 +159,8 @@ def ship(order_id, parcel, updated_at, notify, attempt, shopify, correos, store,
         record = register(order_id, parcel, updated_at, notify, shopify, correos, store)
     if record["state"] == "sending":
         raise Stop("no_answer")
+    if record["state"] in ("voiding", "voided"):
+        raise Stop("busy")
     if record["state"] == "created":
         store.save(order_id, "pdf", correos.label(record["code"]))
         store.update(record, state="labelled")
@@ -203,6 +211,29 @@ def register(order_id, parcel, updated_at, notify, shopify, correos, store):
     except OSError:
         raise Stop("no_answer", f"The disk failed. Write down this code: {code}")
     return record
+
+
+def void(order_id, attempt, shopify, correos, store):
+    """Cancel the shipment in Correos and take the tracking out of Shopify. Safe to call again after a failure."""
+    record = store.read(order_id)
+    # A typed code can be of another customer until the user has checked the label and finished.
+    if (not record or record["attempt"] != attempt or record["state"] == "sending"
+            or record["state"] == "labelled" and record.get("typed")):
+        raise Stop("busy")
+    if record["state"] != "voided":
+        correos.login()  # first, because if it fails nothing has changed
+        before = record.get("before") or record["state"]
+        store.update(record, state="voiding", before=before)
+        try:
+            correos.void(record["code"])
+        except Stop as stop:
+            if stop.code == "void_failed":  # Correos did not do it, so the label is still good
+                store.update(record, state=before, before=None)
+            raise
+        store.update(record, state="voided")
+    shopify.remove_tracking(shopify.order(order_id), record["code"])
+    store.path(order_id, "pdf").unlink(missing_ok=True)
+    store.remove(order_id)
 
 
 def resolve(order_id, code, attempt, correos, store, wait=LATE):

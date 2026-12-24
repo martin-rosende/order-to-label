@@ -21,3 +21,10 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest
       - run: python -m tests.simulate
+      - name: The Windows launcher starts the program
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $out = "" | & cmd /c '"Open order-to-label.bat" --wrong' 2>&1 | Out-String
+          if ($out -notmatch 'Ship Shopify orders') { throw $out }
+          exit 0

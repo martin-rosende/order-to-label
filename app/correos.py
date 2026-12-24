@@ -76,6 +76,30 @@ class Correos:
             raise Stop("rejected", json.dumps(body, ensure_ascii=False)[:600])
         return body["shipments"][0]["packages"][0]["packageCode"]
 
+    def void(self, code):
+        """Cancel a shipment that was not handed in yet. Safe to call again.
+
+        Only Stop("void_failed") means that it was not cancelled.
+        """
+        path = "admissions/preregister/api/v1/delivery/"
+        try:
+            _, answer = self.call(path + "annulment", {"packageCode": code, "errorCodeLanguage": "ES"})
+        except NETWORK_ERRORS:
+            answer = None
+        # Correos answers 200 even when it fails, and its errors do not say if an earlier try worked. So look.
+        try:
+            status, body = self.call(path + "package", {"shipments": [code]})
+            cancelled = {found["packageCode"]: found["isPackageCancelled"] for found in body["shipments"]}[code]
+        except NETWORK_ERRORS as error:
+            raise Stop("void_unknown", type(error).__name__)
+        except (KeyError, TypeError):
+            raise Stop("void_unknown", f"HTTP {status}")
+        if cancelled == "true":
+            return
+        refused = answer.get("errors") if isinstance(answer, dict) else None
+        # Without a clear no, Correos may still be working on it.
+        raise Stop("void_failed" if cancelled == "false" and refused else "void_unknown")
+
     def label(self, *codes):
         """Return one PDF with a label for each code."""
         self.login()
