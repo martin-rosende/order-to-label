@@ -78,7 +78,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 if self.closing { return NSApp.reply(toApplicationShouldTerminate: true) }
                 if ended.terminationStatus == 3 { return }  // another copy was open, and the window shows that one
-                if !self.started { self.alert(problem.isEmpty ? "order-to-label could not start." : problem) }
+                if !self.started { self.alert(problem.isEmpty ? "No se ha podido abrir order-to-label." : problem) }
                 NSApp.terminate(nil)
             }
         }
