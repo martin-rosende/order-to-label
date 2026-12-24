@@ -8,10 +8,12 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><div id="menu"></div></header>
-<div id="say" role="alert"></div>
-<main class="desk"><section class="paper queue" id="queue"></section><section id="detail"></section></main>
-<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<main class="desk">
+<section class="glass queue" id="queue"></section>
+<div class="bar" id="menu"></div>
+<div><div id="say" role="alert"></div><section id="detail"></section></div>
+</main>
+<dialog id="dialog" class="glass" aria-labelledby="dialog-title"></dialog>
 <script nonce="__NONCE__">
 "use strict";
 const KEY = "__KEY__", $ = id => document.getElementById(id);
@@ -22,12 +24,12 @@ const T = {
     all: n => `Crear las ${n} etiquetas listas`, ready: "Lista para crear", toReady: "Lista", toFix: "Revisar", toDone: "Hecha", toCheck: "Sin confirmar", toFinish: "Falta un paso", none: "Falta la dirección", 
     more: "Solo se ven los 50 pedidos más antiguos. Envía estos y actualiza.", today: "Enviados en las últimas 24 h", open: "Abrir etiqueta", openAll: n => `Abrir las ${n} etiquetas juntas`, print: "Abrir para imprimir", opening: "Abriendo…",
     name: "Nombre", lastName: "Apellidos", street: "Calle", number: "Número", complement: "Piso, puerta y otros datos", postcode: "Código postal",
-    city: "Ciudad", province: "Provincia", phone: "Teléfono", email: "Email", grams: "Peso en gramos", guess: "peso estimado", estimated: "Peso estimado, en gramos", service: "Servicio",
+    city: "Ciudad", province: "Provincia", phone: "Teléfono", email: "Email", grams: "Peso en gramos", guess: "peso estimado", service: "Servicio",
     premium: "Paq Premium", standard: "Paq Estándar", pack: "Para meter en la caja", notify: "Que Shopify avise al cliente por email",
     seeOrder: "Ver pedido en Shopify",
     route: (d, p) => `${d} es ${p}. Todo cuadra.`, blank: "El código de barras sale al crear la etiqueta.", edit: "Cambiar datos", fixTitle: "Corrige esto y sigue", editTitle: "Datos del envío", routeBad: (d, p, o) => `${d} es ${p}, pero el pedido dice ${o || "otra cosa"}.`, routeCustoms: (d, p) => `${d} es ${p}. Pasa por aduana.`, routeNone: "Escribe un código postal español de 5 cifras.",
     create: "Crear etiqueta", sure: "¿Crear este envío?", sureAll: n => `¿Crear ${n} envíos?`, real: "Se creará un envío real en Correos, con cargo a tu contrato.", fake: "Es una demo. No se crea ni se paga nada.",
-    yes: "Sí, crear", cancel: "Cancelar", working: (i, n) => n > 1 ? `Creando ${i} de ${n}…` : "Creando la etiqueta…", stamp: "Hecha", settings: "Ajustes", leaveDemo: "Salir de la demo", quit: "Cerrar programa", closed: "order-to-label está cerrado", closedText: "Ya puedes cerrar esta pestaña.", changed: "Este pedido ha cambiado en Shopify. Revisa los datos nuevos.", done: "Etiqueta guardada y seguimiento añadido a Shopify.",
+    yes: "Sí, crear", cancel: "Cancelar", working: (i, n) => n > 1 ? `Creando ${i} de ${n}…` : "Creando la etiqueta…", settings: "Ajustes", leaveDemo: "Salir de la demo", quit: "Cerrar programa", closed: "order-to-label está cerrado", closedText: "Ya puedes cerrar esta pestaña.", changed: "Este pedido ha cambiado en Shopify. Revisa los datos nuevos.", done: "Etiqueta guardada y seguimiento añadido a Shopify.",
     next: "Siguiente pedido", copy: "Copiar código", copied: "Copiado", finish: "Terminar",
     created: "El envío existe, pero falta guardar la etiqueta. Al terminar no se crea otro envío.", labelled: "La etiqueta está guardada. Ábrela y comprueba que es de este cliente. Al terminar, el seguimiento se añade a Shopify.",
     sending: "Correos no confirmó este envío",
@@ -48,12 +50,12 @@ const T = {
     all: n => `Create the ${n} ready labels`, ready: "Ready to create", toReady: "Ready", toFix: "Check", toDone: "Done", toCheck: "Not confirmed", toFinish: "One step left", none: "No address yet", 
     more: "Only the 50 oldest orders are shown. Ship these, then refresh.", today: "Shipped in the last 24 h", open: "Open label", openAll: n => `Open the ${n} labels together`, print: "Open to print", opening: "Opening…",
     name: "Name", lastName: "Last name", street: "Street", number: "Number", complement: "Floor, door and other details", postcode: "Postcode",
-    city: "City", province: "Province", phone: "Phone", email: "Email", grams: "Weight in grams", guess: "estimated weight", estimated: "Estimated weight, in grams", service: "Service",
+    city: "City", province: "Province", phone: "Phone", email: "Email", grams: "Weight in grams", guess: "estimated weight", service: "Service",
     premium: "Paq Premium", standard: "Paq Estándar", pack: "To put in the box", notify: "Let Shopify email the customer",
     seeOrder: "See order in Shopify",
     route: (d, p) => `${d} is ${p}. It all matches.`, blank: "The barcode appears when you create the label.", edit: "Change details", fixTitle: "Fix this to continue", editTitle: "Shipment details", routeBad: (d, p, o) => `${d} is ${p}, but the order says ${o || "something else"}.`, routeCustoms: (d, p) => `${d} is ${p}. It goes through customs.`, routeNone: "Type a Spanish postcode with 5 digits.",
     create: "Create label", sure: "Create this shipment?", sureAll: n => `Create ${n} shipments?`, real: "This creates a real Correos shipment, charged to your contract.", fake: "This is a demo. Nothing is created or paid.",
-    yes: "Yes, create", cancel: "Cancel", working: (i, n) => n > 1 ? `Creating ${i} of ${n}…` : "Creating the label…", stamp: "Done", settings: "Settings", leaveDemo: "Leave the demo", quit: "Quit", closed: "order-to-label is closed", closedText: "You can close this tab.", changed: "This order changed in Shopify. Check the new details.", done: "Label saved and tracking added to Shopify.",
+    yes: "Yes, create", cancel: "Cancel", working: (i, n) => n > 1 ? `Creating ${i} of ${n}…` : "Creating the label…", settings: "Settings", leaveDemo: "Leave the demo", quit: "Quit", closed: "order-to-label is closed", closedText: "You can close this tab.", changed: "This order changed in Shopify. Check the new details.", done: "Label saved and tracking added to Shopify.",
     next: "Next order", copy: "Copy code", copied: "Copied", finish: "Finish",
     created: "The shipment exists, but the label is not saved yet. Finishing does not create another one.", labelled: "The label is saved. Open it and check that it is for this customer. Finishing adds the tracking code to Shopify.",
     sending: "Correos did not confirm this shipment",
@@ -152,15 +154,15 @@ function draw() {
   const link = (text, action, off = !!busy) => button(text, action, "", off);
   const language = link(t.other, () => { lang = lang === "es" ? "en" : "es"; t = T[lang]; localStorage.setItem("language", lang); say(); draw(); });
   language.lang = lang === "es" ? "en" : "es";
-  $("menu").replaceChildren(el("strong", {}, data?.demo ? t.demo : "order-to-label"), link(t.refresh, load), language,
-    link(data?.demo ? t.leaveDemo : t.settings, () => go(data?.demo ? "/api/orders-screen" : "/api/setup-screen")), link(t.quit, quit));
+  $("menu").replaceChildren(el("strong", {}, data?.demo ? t.demo : "order-to-label"), el("div", { class: "glass" }, link(t.refresh, load), language,
+    link(data?.demo ? t.leaveDemo : t.settings, () => go(data?.demo ? "/api/orders-screen" : "/api/setup-screen")), link(t.quit, quit)));
   drawQueue(); drawDetail();
 }
 async function go(screen) { try { await api(screen); location.reload(); } catch (failure) { say(failure); } }
 async function quit() {
   try { await api("/api/quit"); } catch (failure) { return say(failure); }
   data = null; busy = "closed"; say(); $("menu").replaceChildren(el("strong", {}, "order-to-label")); $("queue").hidden = true;
-  $("detail").replaceChildren(el("div", { class: "paper empty" }, el("h2", {}, t.closed), el("p", {}, t.closedText)));
+  $("detail").replaceChildren(el("div", { class: "glass empty wide" }, el("h2", {}, t.closed), el("p", {}, t.closedText)));
 }
 
 function drawQueue() {
@@ -173,11 +175,11 @@ function drawQueue() {
       el("b", {}, person(order) || order.name), el("small", { class: kind }, text), el("small", { class: "soft" }, `${p.postcode} ${p.city}`), el("small", { class: "soft" }, order.name))); };
   const today = data.today.filter(record => !done.some(order => order.id === record.id)), printable = [...done.map(order => order.record), ...today].slice(0, 50);  // Correos makes one file with all of them
   $("queue").replaceChildren(el("h1", {}, waiting.length ? t.count(waiting.length) : t.empty),
-    ready.length > 1 ? el("div", { class: "all" }, button(t.all(ready.length), () => confirmShip(ready), "main", !!busy)) : "",
-    el("ul", {}, ...waiting.map(row), ...done.map(row)), data.more ? el("p", { class: "note" }, t.more) : "",
-    today.length || printable.length > 1 ? el("div", { class: "today" }, today.length ? el("h2", {}, t.today) : "", el("ul", {}, ...today.map(record =>
-      el("li", {}, record.name, opener(t.open, "/api/label", { id: record.id }, "quiet")))),
-      printable.length > 1 ? el("div", { class: "all" }, opener(t.openAll(printable.length), "/api/labels", { ids: printable.map(record => record.id) })) : "") : "");
+    el("div", { class: "list" }, el("ul", { class: "orders" }, ...waiting.map(row), ...done.map(row)), data.more ? el("p", { class: "note" }, t.more) : "",
+    today.length ? el("div", { class: "today" }, el("h2", {}, t.today), el("ul", {}, ...today.map(record =>
+      el("li", {}, record.name, opener(t.open, "/api/label", { id: record.id }, "quiet"))))) : ""),
+    ready.length > 1 || printable.length > 1 ? el("div", { class: "all" }, ready.length > 1 ? button(t.all(ready.length), () => confirmShip(ready), "main", !!busy)
+      : opener(t.openAll(printable.length), "/api/labels", { ids: printable.map(record => record.id) })) : "");
 }
 
 // The tab opens on the click itself, because browsers block tabs that open later.
@@ -192,11 +194,12 @@ function opener(text, path, body, kind = "") {
 
 function drawDetail() {
   const order = find(current);
-  if (!data || !order) return $("detail").replaceChildren(data ? el("div", { class: "paper empty" }, el("h2", {}, t.empty), el("p", {}, t.emptyText)) : "");
+  if (!data || !order) return $("detail").replaceChildren(data ? el("div", { class: "glass empty wide" }, el("h2", {}, t.empty), el("p", {}, t.emptyText)) : "");
   const state = order.record?.state;
-  $("detail").replaceChildren(el("article", { class: "paper label", id: "label" }),
-    state === "sending" ? unknown(order) : state === "done" ? finished(order) : state ? halfway(order) : editor(order),
-    state && order.items.length ? el("div", { class: "paper sheet" }, packing(order)) : "");
+  const { below = "", side = order.items.length ? el("div", { class: "glass sheet side" }, packing(order)) : "", act = "" } =
+    state === "sending" ? { below: unknown(order) } : state === "done" ? { act: finished(order) } : state ? { act: halfway(order) } : editor(order);
+  $("detail").replaceChildren(el("div", {}, el("article", { class: "label", id: "label" }), below), side, act);
+  document.documentElement.dataset.mood = state === "done" ? "done" : state || order.problems.length ? "fix" : "ready";
   drawLabel(order);
   if (!state) showProblems(order);
 }
@@ -206,24 +209,30 @@ function drawLabel(order) {
   const real = /^\d{5}$/.test(p.postcode) ? Object.keys(names)[Number(digits) - 1] : null, customs = ["GC", "TF", "CE", "ML"].includes(real);
   const right = real && real === p.province && !customs;
   const text = !real ? t.routeNone : real !== p.province ? t.routeBad(digits, names[real], names[p.province]) : (customs ? t.routeCustoms : t.route)(digits, names[real]);
-  $("label").className = `paper label${fresh === order.id ? " fresh" : ""}`;
+  $("label").className = `label${fresh === order.id ? " fresh" : ""}${order.editing && !order.record ? " small" : ""}`;
   $("label").replaceChildren(
     el("div", { class: "top" }, data.demo ? el("span", {}, order.name) : el("a", { href: order.adminUrl, target: "_blank", rel: "noopener noreferrer", title: t.seeOrder }, order.name), el("span", {}, `${t[p.service]}, ${p.grams || "?"} g${order.estimated ? ` (${t.guess})` : ""}`)),
     el("div", { class: "to" }, el("h2", {}, person(order) || t.none), `${p.street} ${p.number}`.trim(), p.complement ? `, ${p.complement}` : ""),
     el("div", { class: `route${right ? "" : " wrong"}` }, el("div", { class: "code" }, el("span", {}, digits || "??"), p.postcode.slice(2)), el("p", {}, el("b", {}, p.city), el("span", {}, text))),
     el("div", { class: "bars" }, code ? bars(code) : "", el("p", { class: code ? "" : "soft" }, code || (order.record ? t.toCheck : t.blank))),
-    isDone(order) ? el("div", { class: "stamp", "aria-hidden": "true" }, t.stamp) : "");
+    isDone(order) ? seal() : "");
+}
+
+const make = (tag, props) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(props)) node.setAttribute(k, v); return node; };
+function seal() {
+  const svg = make("svg", { viewBox: "0 0 58 58", class: "seal", "aria-hidden": "true" });
+  svg.append(make("circle", { cx: 29, cy: 29, r: 29 }), make("path", { d: "M17 30l8.5 8.5L42 21" }));
+  return svg;
 }
 
 // A picture of the bars, not the real barcode. That one is in the PDF.
 function bars(code) {
-  const make = (tag, props) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(props)) node.setAttribute(k, v); return node; };
   const bits = [...code].map(c => (c.charCodeAt(0) * 37 % 2048 | 1024).toString(2)).join(""), svg = make("svg", { viewBox: `0 0 ${bits.length} 10`, preserveAspectRatio: "none", "aria-hidden": "true" });
   [...bits].forEach((bit, x) => { if (bit === "1") svg.append(make("rect", { x, width: 1.02, height: 10 })); });
   return svg;
 }
 
-const packing = order => el("div", {}, el("h2", {}, t.pack), ...order.items.map(item => el("label", { class: "tick packed" }, el("input", { type: "checkbox" }), el("span", {}, `${item.quantity} × ${item.title}`))));
+const packing = order => el("div", {}, el("h2", {}, t.pack), ...order.items.map(item => el("label", { class: "tick packed" }, el("input", { type: "checkbox", checked: !!item.packed, onchange: event => { item.packed = event.target.checked; } }), el("span", {}, `${item.quantity} × ${item.title}`))));
 
 function editor(order) {
   const parcel = order.parcel, off = !!busy;
@@ -233,23 +242,26 @@ function editor(order) {
   const province = el("select", { "data-field": "province", onchange: change, disabled: off }, el("option", { value: "" }, "-"),
     ...Object.entries(data.provinces).sort((a, b) => a[1].localeCompare(b[1], "es")).map(([code, name]) => el("option", { value: code }, name)));
   province.value = parcel.province;
-  const service = name => el("label", { class: "tick" }, el("input", { type: "radio", name: "service", value: name, "data-field": "service", checked: parcel.service === name, onchange: change, disabled: off }), t[name]);
+  const service = name => el("label", {}, el("input", { type: "radio", name: "service", value: name, "data-field": "service", checked: parcel.service === name, onchange: change, disabled: off }), t[name]);
   const problems = el("ul", { id: "problems", "aria-live": "polite" });
   const form = order.editing ? [el("h2", {}, order.problems.length ? t.fixTitle : t.editTitle), problems, el("div", { class: "fields" }, field("name", "w6"), field("lastName", "w6"), field("street", "w8"), field("number", "w4"), field("complement", "w12"),
     field("postcode", "w4", { inputmode: "numeric", maxlength: 5 }), field("city", "w4"), el("label", { class: "field w4" }, t.province, province),
-    field("phone", "w4", { inputmode: "tel" }), field("email", "w4", { type: "email" }), field("grams", "w4", { type: "number", min: 1, max: 30000 }, order.estimated ? t.estimated : t.grams))] : [];
-  const act = el("div", { class: "act" }, order.editing ? "" : problems,
+    field("phone", "w3", { inputmode: "tel" }), field("email", "w6", { type: "email" }), field("grams", "w3", { type: "number", min: 1, max: 30000 }, order.estimated ? t.guess[0].toUpperCase() + t.guess.slice(1) : t.grams))] : [];
+  const act = el("div", { class: "glass act" }, order.editing ? el("p", { id: "status" }) : problems,
     el("div", { class: "group" }, order.editing ? "" : button(t.edit, () => { order.editing = true; drawDetail(); $("detail").querySelector("input").focus(); }, "quiet", off),
       Object.assign(button(busy === "ship" ? t.working(...progress) : t.create, () => confirmShip([order]), "main big", true), { id: "create" })));
-  const extra = el("div", { class: "two" },
-    packing(order), el("div", { role: "radiogroup", "aria-label": t.service }, el("h2", {}, t.service), service("premium"), service("standard"),
-      parcel.email ? el("label", { class: "tick" }, el("input", { type: "checkbox", checked: order.notify !== false, disabled: off, onchange: event => { order.notify = event.target.checked; } }), t.notify) : ""));
-  return el("div", {}, el("div", { class: "paper sheet" }, ...form, act), el("div", { class: "paper sheet" }, extra));
+  const side = el("div", { class: "glass sheet side" }, packing(order),
+    el("div", {}, el("h2", {}, t.service), el("div", { class: "choice", role: "radiogroup", "aria-label": t.service }, service("premium"), service("standard"))),
+    parcel.email ? el("label", { class: "switch" }, t.notify, el("input", { type: "checkbox", role: "switch", checked: order.notify !== false, disabled: off, onchange: event => { order.notify = event.target.checked; } })) : "");
+  return { below: order.editing ? el("div", { class: "glass form" }, ...form) : "", side, act };
 }
 
 function showProblems(order) {
   if (!$("problems")) return;
-  $("problems").replaceChildren(...(order.problems.length ? order.problems.map(p => el("li", { class: "bad" }, explain(p))) : [el("li", { class: "good" }, t.ready)]));
+  const bad = order.problems.length, summary = [bad ? "bad" : "good", bad ? t.toFix : t.ready];
+  $("problems").replaceChildren(...order.problems.map(p => el("li", { class: "bad" }, explain(p))), ...(bad || $("status") ? [] : [el("li", { class: summary[0] }, summary[1])]));
+  if ($("status")) [$("status").className, $("status").textContent] = summary;
+  document.documentElement.dataset.mood = bad ? "fix" : "ready";
   $("create").disabled = !!busy || !isReady(order);
   const wrong = new Set(order.problems.map(p => p.field));
   for (const input of $("detail").querySelectorAll(".fields [data-field]")) input.setAttribute("aria-invalid", String(wrong.has(input.dataset.field)));
@@ -297,11 +309,11 @@ async function shipAll(orders, shown = new Map()) {
 function finished(order) {
   const next = data.orders.find(other => !isDone(other));
   const copy = button(t.copy, async () => { await navigator.clipboard.writeText(order.record.code); copy.textContent = t.copied; }, "quiet");
-  return el("div", { class: "paper sheet act" }, el("p", { class: "good", role: "status" }, t.done),
+  return el("div", { class: "glass act" }, el("p", { class: "good", role: "status" }, t.done),
     el("div", { class: "group" }, copy, next ? button(t.next, () => select(next.id), "big") : "", opener(t.print, "/api/label", { id: order.id }, "main big")));
 }
 
-const halfway = order => el("div", { class: "paper sheet act" }, el("p", { class: "bad" }, t[order.record.state]),
+const halfway = order => el("div", { class: "glass act" }, el("p", { class: "bad" }, t[order.record.state]),
   el("div", { class: "group" }, order.record.typed ? button(t.notTheirs, () => resolve(order, null), "quiet", !!busy) : "", order.record.state === "labelled" ? opener(t.open, "/api/label", { id: order.id }) : "", button(t.finish, () => shipAll([order]), "main big", !!busy)));
 
 async function resolve(order, code) {
@@ -317,7 +329,7 @@ function unknown(order) {
   if (early > 0) { looked.disabled = true; setTimeout(() => { looked.disabled = false; }, early); }
   const unlock = button(t.unlock, () => resolve(order, null), "", true);
   looked.addEventListener("change", () => { unlock.disabled = !looked.checked || !!busy; });
-  return el("div", { class: "paper sheet unsure" }, el("div", { role: "alert" }, el("h2", {}, t.sending), el("p", {}, t.sendingText)),
+  return el("div", { class: "glass unsure" }, el("div", { role: "alert" }, el("h2", {}, t.sending), el("p", {}, t.sendingText)),
     el("section", {}, el("h2", {}, t.exists), el("label", { class: "field" }, t.tracking, code), button(t.useCode, () => resolve(order, code.value), "main", !!busy)),
     el("section", {}, el("h2", {}, t.absent), early > 0 ? el("p", {}, t.wait(new Date(ready + 60000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }))) : "", el("label", { class: "tick" }, looked, t.checked), unlock));
 }
