@@ -2,7 +2,7 @@
 
 A shipping desk for small Shopify shops in Spain. It catches bad addresses, makes the Correos label with your own contract, and adds the tracking code to Shopify.
 
-![Fixing a wrong postcode and making a label in the demo](docs/demo.gif)
+![The short intro, then fixing a wrong postcode and making a label in the demo](docs/demo.gif)
 
 **Try it now.** You need Python 3.9 or newer. There is nothing to install and no keys to add.
 
@@ -10,7 +10,7 @@ A shipping desk for small Shopify shops in Spain. It catches bad addresses, make
 python3 order_to_label.py --demo
 ```
 
-The demo has seven made-up orders. One postcode is wrong, one street has no number, one needs customs papers, and one shipment gets no answer from Correos.
+A short intro shows what it does. Then the demo has seven made-up orders. One postcode is wrong, one street has no number, one needs customs papers, and one shipment gets no answer from Correos.
 
 > Status: the demo and the tests work. Reading real orders from Shopify works, also on the Basic plan. Making a real Correos label, printing several labels in one file and adding tracking are written, but not yet tested on a real order.
 
@@ -31,13 +31,13 @@ Unofficial project, not affiliated with Correos or Shopify.
 
 You need a Correos contract with API access and a Shopify shop on any plan.
 
-1. **Open it.** Double-click `Open order-to-label.command` on a Mac, or run `python3 order_to_label.py`. You can also build a Mac app that needs no Python (see below).
+1. **Open it.** Double-click `Open order-to-label.command` on a Mac, or run `python3 order_to_label.py`. You can also build a Mac app with its own window that needs no Python (see below).
 2. **Connect your shop.** Type your website and approve access in Shopify. It finds your shop and copies your sender address. There is no Shopify app to create. If something is missing, it downloads Shopify's official tool and Node.js for you.
 3. **Paste your Correos keys** and contract numbers.
 
 That is all, and you only do it once. After that, your paid orders are there each time you open it, with the address and weight filled in. Press **Create the ready labels** and confirm.
 
-To change something later, press **Settings**. To close it, press **Quit**. If you open it twice, you get the same page again.
+To change something later, press **Settings**. To see the intro again, press **How it works**. To close it, press **Quit**. If you open it twice, you get the same page again.
 
 ## Why it is safe
 
@@ -70,12 +70,14 @@ To change something later, press **Settings**. To close it, press **Quit**. If y
 | `shipping.py` | Ships one order, step by step, and never twice |
 | `desk.py`, `pages/desk.html` | The shipping desk |
 | `setup.py`, `pages/setup.html` | The first-time setup |
+| `pages/intro.html` | The short intro |
 | `demo.py` | Made-up orders and a fake Correos |
+| `mac/window.swift` | The window of the Mac app |
 
 Run the tests with `python3 -m unittest`. They use no network.
 
 ## Build the Mac app
 
-With [uv](https://docs.astral.sh/uv) installed, run `./mac/build.sh`. It makes `dist/order-to-label.app` and a zip, for the same kind of Mac you build on (Apple silicon or Intel). The app is not signed with an Apple account, so on another Mac you must allow it once in System Settings, Privacy & Security.
+With [uv](https://docs.astral.sh/uv) and Apple's command line tools (`xcode-select --install`), run `./mac/build.sh`. It makes `dist/order-to-label.app` and a zip, for the same kind of Mac you build on (Apple silicon or Intel), with macOS 13 or newer. The app is not signed with an Apple account, so on another Mac you must allow it once in System Settings, Privacy & Security.
 
 Built with help from AI (Claude, Codex and Gemini). MIT license. The Archivo font has its own license, in `pages/archivo-LICENSE.txt`.

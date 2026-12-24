@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import hashlib
 import http.client
 import io
@@ -15,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 import correos
+import order_to_label
 import setup
 import shopify
 from address import PROVINCES, order_problems, parcel_from_order, parcel_problems, split_street
@@ -402,6 +404,8 @@ class DeskTest(unittest.TestCase):
                 self.assertEqual(self.ask("POST", "/api/ship", {**self.good, **change}, {"id": "1001"})[0], 403)
         self.assertEqual(self.ask("GET", "/", {"Host": HOSTS[0]})[0], 403)
         self.assertEqual(self.ask("GET", f"/?key={self.app.key}", {"Host": "evil.example"})[0], 403)
+        self.assertEqual(self.ask("GET", "/intro", {"Host": HOSTS[0]})[0], 403)
+        self.assertIn(b'id="stage"', self.ask("GET", f"/intro?key={self.app.key}", self.good)[1])
         self.assertEqual(self.ask("GET", "/../server.py", self.good)[0], 404)
         self.assertEqual(self.ask("GET", "/style.css", {"Host": HOSTS[0]})[0], 200)
         self.assertEqual(self.ask("GET", "/style.css", {"Host": "evil.example"})[0], 404)
@@ -492,6 +496,13 @@ class DeskTest(unittest.TestCase):
     def test_a_second_copy_cannot_start(self):
         with self.assertRaises(OSError):
             open_server(self.app)
+
+    def test_a_second_window_shows_the_open_copy(self):
+        (self.app.home / "link").write_text("http://127.0.0.1/?key=open")
+        with mock.patch.object(order_to_label, "HOME", self.app.home), mock.patch.object(sys, "argv", ["x", "--window"]), \
+                contextlib.redirect_stdout(io.StringIO()) as output, self.assertRaises(SystemExit) as end:
+            order_to_label.main()
+        self.assertEqual((end.exception.code, output.getvalue()), (3, "http://127.0.0.1/?key=open\n"))
 
 
 class SetupTest(unittest.TestCase):

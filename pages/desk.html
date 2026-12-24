@@ -17,6 +17,7 @@
 <script nonce="__NONCE__">
 "use strict";
 const KEY = "__KEY__", $ = id => document.getElementById(id);
+if (!localStorage.getItem("intro")) location.replace(`/intro?key=${KEY}`);  // the first time only
 const T = {
   es: {
     demo: "Demo: nada es real", refresh: "Actualizar", connect: "Conectar Shopify", waiting: "Aprueba el acceso en la ventana de Shopify que se acaba de abrir.", other: "English", loading: "Cargando pedidos…",
@@ -29,7 +30,7 @@ const T = {
     seeOrder: "Ver pedido en Shopify",
     route: (d, p) => `${d} es ${p}. Todo cuadra.`, blank: "El código de barras sale al crear la etiqueta.", edit: "Cambiar datos", fixTitle: "Corrige esto y sigue", editTitle: "Datos del envío", routeBad: (d, p, o) => `${d} es ${p}, pero el pedido dice ${o || "otra cosa"}.`, routeCustoms: (d, p) => `${d} es ${p}. Pasa por aduana.`, routeNone: "Escribe un código postal español de 5 cifras.",
     create: "Crear etiqueta", sure: "¿Crear este envío?", sureAll: n => `¿Crear ${n} envíos?`, real: "Se creará un envío real en Correos, con cargo a tu contrato.", fake: "Es una demo. No se crea ni se paga nada.",
-    yes: "Sí, crear", cancel: "Cancelar", working: (i, n) => n > 1 ? `Creando ${i} de ${n}…` : "Creando la etiqueta…", settings: "Ajustes", leaveDemo: "Salir de la demo", quit: "Cerrar programa", closed: "order-to-label está cerrado", closedText: "Ya puedes cerrar esta pestaña.", changed: "Este pedido ha cambiado en Shopify. Revisa los datos nuevos.", done: "Etiqueta guardada y seguimiento añadido a Shopify.",
+    yes: "Sí, crear", cancel: "Cancelar", working: (i, n) => n > 1 ? `Creando ${i} de ${n}…` : "Creando la etiqueta…", settings: "Ajustes", how: "Cómo funciona", leaveDemo: "Salir de la demo", quit: "Cerrar programa", closed: "order-to-label está cerrado", closedText: "Ya puedes cerrar esta pestaña.", changed: "Este pedido ha cambiado en Shopify. Revisa los datos nuevos.", done: "Etiqueta guardada y seguimiento añadido a Shopify.",
     next: "Siguiente pedido", copy: "Copiar código", copied: "Copiado", finish: "Terminar",
     created: "El envío existe, pero falta guardar la etiqueta. Al terminar no se crea otro envío.", labelled: "La etiqueta está guardada. Ábrela y comprueba que es de este cliente. Al terminar, el seguimiento se añade a Shopify.",
     sending: "Correos no confirmó este envío",
@@ -55,7 +56,7 @@ const T = {
     seeOrder: "See order in Shopify",
     route: (d, p) => `${d} is ${p}. It all matches.`, blank: "The barcode appears when you create the label.", edit: "Change details", fixTitle: "Fix this to continue", editTitle: "Shipment details", routeBad: (d, p, o) => `${d} is ${p}, but the order says ${o || "something else"}.`, routeCustoms: (d, p) => `${d} is ${p}. It goes through customs.`, routeNone: "Type a Spanish postcode with 5 digits.",
     create: "Create label", sure: "Create this shipment?", sureAll: n => `Create ${n} shipments?`, real: "This creates a real Correos shipment, charged to your contract.", fake: "This is a demo. Nothing is created or paid.",
-    yes: "Yes, create", cancel: "Cancel", working: (i, n) => n > 1 ? `Creating ${i} of ${n}…` : "Creating the label…", settings: "Settings", leaveDemo: "Leave the demo", quit: "Quit", closed: "order-to-label is closed", closedText: "You can close this tab.", changed: "This order changed in Shopify. Check the new details.", done: "Label saved and tracking added to Shopify.",
+    yes: "Yes, create", cancel: "Cancel", working: (i, n) => n > 1 ? `Creating ${i} of ${n}…` : "Creating the label…", settings: "Settings", how: "How it works", leaveDemo: "Leave the demo", quit: "Quit", closed: "order-to-label is closed", closedText: "You can close this tab.", changed: "This order changed in Shopify. Check the new details.", done: "Label saved and tracking added to Shopify.",
     next: "Next order", copy: "Copy code", copied: "Copied", finish: "Finish",
     created: "The shipment exists, but the label is not saved yet. Finishing does not create another one.", labelled: "The label is saved. Open it and check that it is for this customer. Finishing adds the tracking code to Shopify.",
     sending: "Correos did not confirm this shipment",
@@ -105,7 +106,9 @@ const isReady = order => !order.record && !order.checking && !order.problems.len
 const isDone = order => order.record?.state === "done";
 const person = order => `${order.parcel.name} ${order.parcel.lastName}`.trim();
 const find = id => data?.orders.find(order => order.id === id);
-const select = id => { current = id; fresh = null; say(); draw(); scrollTo({ top: 0 }); $("queue").querySelector("[aria-current=true]")?.focus({ preventScroll: true }); };
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const swap = change => document.startViewTransition && !still.matches ? document.startViewTransition(change) : change();
+const select = id => { current = id; fresh = null; swap(() => { say(); draw(); scrollTo({ top: 0 }); $("queue").querySelector("[aria-current=true]")?.focus({ preventScroll: true }); }); };
 
 async function connect() {
   busy = "connect"; draw(); say({ text: t.waiting, cancel: true });
@@ -119,7 +122,9 @@ async function load() {
   if (busy) return;
   busy = "load"; draw();
   let failure = null;
+  const first = !data;
   try { merge(await api("/api/orders"), false); } catch (problem) { failure = problem; }
+  if (first && data) { document.body.classList.add("arrive"); setTimeout(() => document.body.classList.remove("arrive"), 1400); }
   busy = ""; draw(); say(failure);
   for (const order of data?.orders || []) if (order.checking) check(order);  // a check that failed runs again
 }
@@ -154,8 +159,8 @@ function draw() {
   const link = (text, action, off = !!busy) => button(text, action, "", off);
   const language = link(t.other, () => { lang = lang === "es" ? "en" : "es"; t = T[lang]; localStorage.setItem("language", lang); say(); draw(); });
   language.lang = lang === "es" ? "en" : "es";
-  $("menu").replaceChildren(el("strong", {}, data?.demo ? t.demo : "order-to-label"), el("div", { class: "glass" }, link(t.refresh, load), language,
-    link(data?.demo ? t.leaveDemo : t.settings, () => go(data?.demo ? "/api/orders-screen" : "/api/setup-screen")), link(t.quit, quit)));
+  $("menu").replaceChildren(el("strong", {}, el("img", { src: "/icon.png", alt: "" }), data?.demo ? t.demo : "order-to-label"), el("div", { class: "glass" }, link(t.refresh, load), language,
+    link(data?.demo ? t.leaveDemo : t.settings, () => go(data?.demo ? "/api/orders-screen" : "/api/setup-screen")), link(t.how, () => location.assign(`/intro?key=${KEY}`)), link(t.quit, quit)));
   drawQueue(); drawDetail();
 }
 async function go(screen) { try { await api(screen); location.reload(); } catch (failure) { say(failure); } }
@@ -167,7 +172,7 @@ async function quit() {
 
 function drawQueue() {
   $("queue").hidden = !data && busy !== "load";
-  if (!data) return $("queue").replaceChildren(el("h1", {}, t.loading));
+  if (!data) return $("queue").replaceChildren(el("h1", {}, t.loading), ...[1, 2, 3, 4].map(() => el("div", { class: "ghost row" })));
   const waiting = data.orders.filter(order => !isDone(order)), ready = waiting.filter(isReady), done = data.orders.filter(isDone);
   const status = order => isDone(order) ? ["good", t.toDone] : order.record ? ["bad", order.record.state === "sending" ? t.toCheck : t.toFinish] : isReady(order) ? ["good", t.toReady] : ["bad", t.toFix];
   const row = order => { const [kind, text] = status(order), p = order.parcel;
@@ -183,8 +188,15 @@ function drawQueue() {
 }
 
 // The tab opens on the click itself, because browsers block tabs that open later.
+// The Mac app has no tabs. It gets the file and opens it in Preview.
 function opener(text, path, body, kind = "") {
   return button(text, async () => {
+    const mac = window.webkit?.messageHandlers?.pdf;
+    if (mac) {
+      try { const reader = new FileReader(); reader.onload = () => mac.postMessage(reader.result.split(",")[1]); reader.readAsDataURL(await api(path, body)); }
+      catch (failure) { say(failure); }
+      return;
+    }
     const tab = open("", "_blank");
     if (tab) tab.document.title = t.opening;
     try { const link = URL.createObjectURL(await api(path, body)); tab ? tab.location = link : location.assign(link); }
@@ -194,7 +206,8 @@ function opener(text, path, body, kind = "") {
 
 function drawDetail() {
   const order = find(current);
-  if (!data || !order) return $("detail").replaceChildren(data ? el("div", { class: "glass empty wide" }, el("h2", {}, t.empty), el("p", {}, t.emptyText)) : "");
+  if (!data) return $("detail").replaceChildren(busy === "load" ? el("div", { class: "label blank", "aria-hidden": "true" }, ...["name", "line", "post", "code"].map(part => el("div", { class: `ghost ${part}` }))) : "");
+  if (!order) return $("detail").replaceChildren(el("div", { class: "glass empty wide" }, el("h2", {}, t.empty), el("p", {}, t.emptyText)));
   const state = order.record?.state;
   const { below = "", side = order.items.length ? el("div", { class: "glass sheet side" }, packing(order)) : "", act = "" } =
     state === "sending" ? { below: unknown(order) } : state === "done" ? { act: finished(order) } : state ? { act: halfway(order) } : editor(order);
