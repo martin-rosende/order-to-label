@@ -12,7 +12,7 @@ Gratis, para tiendas pequeñas de España. Dos clics y tienes la etiqueta, con t
 ![Sin paquetes de Python](https://img.shields.io/badge/paquetes_de_Python-ninguno-15803D)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-334155)](LICENSE)
 
-![La introducción, y después cómo se corrige una dirección y se crea una etiqueta en la demo](docs/demo.gif)
+https://github.com/user-attachments/assets/7d513df9-169d-410c-bd22-47bd2f4f2f67
 
 [English](README.en.md)
 
@@ -43,6 +43,8 @@ python3 order_to_label.py --demo
 En Windows, escribe `py` en vez de `python3`.
 
 En la demo nada es real y no pide cuenta ni claves, así que puedes probarlo todo. Tiene siete pedidos inventados con problemas de verdad: una provincia que no cuadra con el código postal, una calle sin número, una aduana y un envío al que Correos nunca responde.
+
+![La introducción, y después cómo se corrige una dirección y se crea una etiqueta en la demo](docs/demo.gif)
 
 ## Qué hace por ti
 
