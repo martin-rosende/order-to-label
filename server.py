@@ -18,8 +18,12 @@ PAGES = Path(__file__).with_name("pages")
 FILES = {"/style.css": "text/css; charset=utf-8", "/archivo.woff2": "font/woff2", "/icon.png": "image/png"}
 
 
+def sign(key, text):
+    return hmac.new(key.encode(), text.encode(), "sha256").hexdigest()
+
+
 class Handler(BaseHTTPRequestHandler):
-    timeout = 60
+    timeout = 5  # browsers open spare connections, and closing the program waits for them
 
     def log_message(self, *args):
         pass  # the address of the page holds its key
@@ -30,6 +34,7 @@ class Handler(BaseHTTPRequestHandler):
             "Content-Type": kind, "Content-Length": str(len(body)), "Cache-Control": "no-store",
             "Content-Security-Policy": policy + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
             "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+            "Cross-Origin-Resource-Policy": "same-origin",
         }.items():
             self.send_header(name, value)
         self.end_headers()
@@ -46,6 +51,9 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path in FILES and self.headers.get("Host") in HOSTS:
             return self.reply(200, (PAGES / url.path[1:]).read_bytes(), FILES[url.path])
+        if url.path == "/alive" and self.headers.get("Host") in HOSTS:
+            # A second copy asks this. Only the program that has the key can answer it.
+            return self.reply(200, sign(self.server.app.key, url.query).encode(), "text/plain")
         name = {"/": self.server.app.screen.page, "/intro": "intro.html"}.get(url.path)
         if not name:
             return self.reply(404, b"Not found", "text/plain")

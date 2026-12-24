@@ -6,6 +6,7 @@
 The Mac app starts it with --window: it prints the address and does not open the browser.
 """
 
+import http.client
 import os
 import secrets
 import sys
@@ -17,11 +18,27 @@ from pathlib import Path
 
 from demo import DemoCorreos, DemoShopify
 from desk import Desk
-from net import Stop
-from server import PORT, open_server
+from net import NETWORK_ERRORS, Stop
+from server import PORT, open_server, sign
 from setup import HOME, Setup, load_settings, make_desk, use_own_node, wrong_settings
 from shipping import LOCK, Store
 from shopify import find_cli
+
+
+def is_open(link):
+    """Is our own program on the port? After a crash the link stays, and another program may be there.
+
+    The key is not sent. The other side must prove that it has the same one.
+    """
+    question = secrets.token_hex(16)
+    connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
+    try:
+        connection.request("GET", f"/alive?{question}")
+        return connection.getresponse().read(200) == sign(link.rpartition("key=")[2], question).encode()
+    except NETWORK_ERRORS:
+        return False
+    finally:
+        connection.close()
 
 
 class App:
@@ -88,8 +105,8 @@ def main():
         app.server = open_server(app)
     except OSError:
         # It is open already, so show that page instead of a second copy.
-        if link_file.exists():
-            show_page(link_file.read_text())
+        if link_file.exists() and is_open(link := link_file.read_text()):
+            show_page(link)
             sys.exit(3 if window else 0)  # the Mac window must know that this is not its own copy
         sys.exit(f"Another program is using port {PORT}. Close it and open order-to-label again.")
     if sys.argv[1:] == ["--demo"]:

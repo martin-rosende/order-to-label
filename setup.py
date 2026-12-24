@@ -149,7 +149,7 @@ def sender_from_shop(shop):
     street, number, _ = split_street(address.get("address1", ""))
     return {"SENDER_NAME": address.get("company") or shop["name"], "SENDER_STREET": street, "SENDER_NUMBER": number,
             "SENDER_CITY": address.get("city", ""), "SENDER_POSTCODE": address.get("zip", ""),
-            "SENDER_PHONE": clean_phone(address.get("phone", "")), "SENDER_EMAIL": shop["email"]}
+            "SENDER_PHONE": clean_phone(address.get("phone", "")), "SENDER_EMAIL": shop["contactEmail"]}
 
 
 def make_desk(settings, home):

@@ -5,11 +5,13 @@ import http.client
 import io
 import json
 import os
+import socket
 import subprocess
 import sys
 import tarfile
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -19,8 +21,9 @@ import correos
 import order_to_label
 import setup
 import shopify
-from address import PROVINCES, order_problems, parcel_from_order, parcel_problems, split_street
+from address import PROVINCES, clean_parcel, order_problems, parcel_from_order, parcel_problems, split_street
 from demo import DemoCorreos, DemoShopify
+from desk import Desk
 from net import Stop
 from order_to_label import App
 from server import HOSTS, open_server
@@ -57,6 +60,11 @@ class AddressTest(unittest.TestCase):
             ("Plaza España", "7, 2ºB", ("Plaza España", "7", "2ºB")),
             ("Paseo de Gracia", "Piso 3, 2ª", ("Paseo de Gracia", "", "Piso 3, 2ª")),
             ("Calle Mayor", "", ("Calle Mayor", "", "")),
+            ("Calle Mayor", "14 bis", ("Calle Mayor", "14 bis", "")),
+            # Floor 3, door B: the street number is missing, and the page must say so.
+            ("Calle Mayor", "3 B", ("Calle Mayor", "", "3 B")),
+            ("Calle  Mayor", "3  B", ("Calle Mayor", "", "3 B")),
+            ("Calle Mayor", "3B, timbre 2", ("Calle Mayor", "", "3B, timbre 2")),
         ):
             with self.subTest(line1):
                 self.assertEqual(split_street(line1, line2), expected)
@@ -79,11 +87,13 @@ class AddressTest(unittest.TestCase):
             ({"postcode": "2800"}, "postcode"), ({"postcode": "53001"}, "postcode"), ({"postcode": "00001"}, "postcode"),
             ({"province": "B"}, "province_mismatch"), ({"phone": "123"}, "phone"), ({"grams": 0}, "weight"),
             ({"grams": 30001}, "weight"), ({"name": ""}, "missing"), ({"service": "other"}, "missing"),
-            ({"postcode": "52001", "province": "ML"}, "customs"),
+            ({"postcode": "52001", "province": "ML"}, "customs"), ({"complement": "x" * 101}, "too_long"),
         ):
             with self.subTest(change):
                 self.assertEqual(codes(parcel_problems({**good, **change})), [expected])
         self.assertEqual(len(PROVINCES), 52)
+        # A long text must be shown as a problem. Cutting it could lose the floor and the door.
+        self.assertTrue(clean_parcel({"complement": "x" * 150 + " 3 B"})["complement"].endswith("3 B"))
 
     def test_order_problems(self):
         address = DemoShopify().order("1001")["shippingAddress"]
@@ -186,6 +196,9 @@ class ShippingTest(unittest.TestCase):
         typed = self.attempt("1001")
         self.assertRaises(Stop, resolve, "1001", None, now, self.correos, self.store)
         self.assertEqual(resolve("1001", None, typed, self.correos, self.store, wait=0)["state"], "sending")
+        self.assertFalse(self.store.path("1001", "pdf").exists())  # it was the label of another customer
+        self.store.save("1001", "pdf", b"%PDF")  # as if the program closed before deleting it
+        self.assertRaises(Stop, Desk(self.shopify, self.correos, self.store, False, "x").label, {"id": "1001"})
         # The same click in a second tab must not unlock the order.
         self.assertRaises(Stop, resolve, "1001", None, typed, self.correos, self.store, wait=0)
         self.fails("no_answer")
@@ -207,12 +220,38 @@ class ShippingTest(unittest.TestCase):
     def test_damaged_record_blocks(self):
         self.store.path("1001", "json").write_text("")
         self.fails("no_answer")
+        # Nobody knows when it was sent, so the wait starts when the file was written.
+        self.assertRaises(Stop, resolve, "1001", None, None, self.correos, self.store)
+        for data in (b"null", b'{"id": "1002"}', b"\xff"):
+            self.store.path("1002", "json").write_bytes(data)
+            self.fails("no_answer", "1002")
         self.correos.register.assert_not_called()
+        # The user finds the code in Correos, and the order can still be finished.
+        resolve("1001", CODE, None, self.correos, self.store)
+        self.assertEqual(self.ship()["state"], "done")
+
+    def test_a_record_that_goes_away_while_listing(self):
+        self.ship()
+        with mock.patch.object(self.store, "read", return_value=None):
+            self.assertEqual(self.store.all(), [])
+
+    def test_address_changed_after_paying(self):
+        self.correos.label.side_effect = [Stop("label_failed"), b"%PDF"]
+        self.fails("label_failed")
+        desk = Desk(self.shopify, self.correos, self.store, False, "shop")
+        self.assertFalse(desk.orders({})["orders"][0]["moved"])
+        self.shopify._orders["1001"]["shippingAddress"]["address1"] = "Calle Nueva 9"
+        self.assertTrue(desk.orders({})["orders"][0]["moved"])
+        self.fails("address_changed")
+        order = {"id": "1001", "attempt": self.attempt("1001"), "moved": True}
+        self.assertEqual(desk.ship(order)["record"]["state"], "done")
+        self.correos.register.assert_called_once()
 
     def test_private_files(self):
         self.ship()
         self.assertEqual(self.store.path("1001", "pdf").stat().st_mode & 0o077, 0)
-        self.assertNotIn("Alba", self.store.path("1001", "json").read_text())
+        for private in ("Alba", "Papel", "28001", "600000001", "cliente1"):
+            self.assertNotIn(private, self.store.path("1001", "json").read_text())
         with self.assertRaises(Stop):
             self.store.path("../secret", "pdf")
 
@@ -227,6 +266,10 @@ class ServicesTest(unittest.TestCase):
         sent = json.loads(post.call_args.args[1])["shipments"][0]
         self.assertEqual((sent["product"], sent["addressee"]["cp"], sent["packages"][0]["packageWeightGrams"]),
                          ("PADXA", "28001", "450"))
+        for phone, sms in (("600000001", "600000001"), ("910000001", None), ("", None)):
+            with mock.patch.object(correos, "post", return_value=(200, created)) as post:
+                client.register("1001", {**parcel, "phone": phone})
+            self.assertEqual(json.loads(post.call_args.args[1])["shipments"][0]["addressee"].get("smsNumber"), sms)
         for status, body, expected in ((400, {"error": "x"}, Stop), (400, None, TypeError),
                                        (403, {"error": "x"}, KeyError), (504, None, TypeError)):
             with self.subTest(status), mock.patch.object(correos, "post", return_value=(status, body)):
@@ -249,6 +292,8 @@ class ServicesTest(unittest.TestCase):
             run.reset_mock()
             client.add_tracking({**order, "fulfillments": [{"status": "SUCCESS", "trackingInfo": [{"number": CODE}]}]}, "x", CODE, True)
             run.assert_not_called()
+            client.add_tracking({**order, "fulfillments": [{"status": "FAILURE", "trackingInfo": [{"number": CODE}]}]}, packed(order), CODE, True)
+            run.assert_called_once()
         for result, expected in (((1, "", '{"error":{"nextSteps":["Run shopify store auth"]}}'), "shopify_login"),
                                  ((1, "", '{"error":{"message":"down"}}'), "shopify_failed"),
                                  ((0, "not json"), "shopify_failed"), ((0, '{"data":{"order":null}}'), "shopify_failed"),
@@ -416,7 +461,7 @@ class DeskTest(unittest.TestCase):
             "id": order["id"], "updatedAt": order["updatedAt"], "parcel": order["parcel"], "notify": True})
         self.assertEqual((status, json.loads(body)["record"]["state"]), (200, "done"))
         self.assertTrue(self.ask("POST", "/api/label", self.good, {"id": "1001"})[1].startswith(b"%PDF"))
-        for path, body in (("/api/label", {"id": "1002"}), ("/api/label", {"id": "../x"}), ("/api/labels", {}), ("/api/labels", {"ids": ["1002"]}), ("/api/labels", {"ids": ["1001"] * 51})):
+        for path, body in (("/api/label", {"id": "1002"}), ("/api/label", {"id": "../x"}), ("/api/labels", {}), ("/api/labels", {"ids": ["1002"]}), ("/api/labels", {"ids": ["1001", "1002"]}), ("/api/labels", {"ids": ["1001"] * 51})):
             self.assertEqual(self.ask("POST", path, self.good, body)[0], 409)
         after = json.loads(self.ask("POST", "/api/orders", self.good, {})[1])
         self.assertEqual((len(after["orders"]), after["today"][0]["name"]), (6, "#1001"))
@@ -498,11 +543,26 @@ class DeskTest(unittest.TestCase):
             open_server(self.app)
 
     def test_a_second_window_shows_the_open_copy(self):
-        (self.app.home / "link").write_text("http://127.0.0.1/?key=open")
+        link = f"http://{HOSTS[0]}/?key={self.app.key}"
+        (self.app.home / "link").write_text(link)
         with mock.patch.object(order_to_label, "HOME", self.app.home), mock.patch.object(sys, "argv", ["x", "--window"]), \
-                contextlib.redirect_stdout(io.StringIO()) as output, self.assertRaises(SystemExit) as end:
-            order_to_label.main()
-        self.assertEqual((end.exception.code, output.getvalue()), (3, "http://127.0.0.1/?key=open\n"))
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            with self.assertRaises(SystemExit) as end:
+                order_to_label.main()
+            self.assertEqual((end.exception.code, output.getvalue()), (3, link + "\n"))
+            # After a crash the old link stays, and another program may be using the port.
+            (self.app.home / "link").write_text(f"http://{HOSTS[0]}/?key=old")
+            with self.assertRaisesRegex(SystemExit, "Another program"):
+                order_to_label.main()
+
+    def test_quit_does_not_wait_for_idle_connections(self):
+        idle = socket.create_connection(("127.0.0.1", self.server.server_address[1]))
+        self.addCleanup(idle.close)
+        self.ask("POST", "/api/orders", self.good, {})
+        self.server.shutdown()
+        start = time.monotonic()
+        self.server.server_close()
+        self.assertLess(time.monotonic() - start, 10)
 
 
 class SetupTest(unittest.TestCase):
@@ -546,7 +606,7 @@ class SetupTest(unittest.TestCase):
     def test_cancel_a_login(self):
         client = shopify.Shopify(sys.executable, "x")
         client.cancel_login()
-        with mock.patch.object(shopify.subprocess, "Popen", side_effect=lambda _: real([sys.executable, "-c", "import time; time.sleep(60)"])) as start:
+        with mock.patch.object(shopify.subprocess, "Popen", side_effect=lambda *_, **__: real([sys.executable, "-c", "import time; time.sleep(60)"])) as start:
             waiting = threading.Thread(target=lambda: self.done(client.login()))
             waiting.start()
             while not client.waiting:
@@ -554,19 +614,22 @@ class SetupTest(unittest.TestCase):
             client.cancel_login()
             waiting.join(5)
         start.assert_called_once()
+        self.assertEqual(start.call_args.kwargs["env"]["SHOPIFY_CLI_NO_ANALYTICS"], "1")
         self.done.assert_called_once_with(False)
 
     def test_two_steps(self):
         page = setup.Setup(self.home, self.done)
         client = mock.Mock()
         client.login.side_effect = [False, True]
-        client.shop.return_value = {"name": "Shop", "email": "shop@example.com", "billingAddress": {
+        client.shop.return_value = {"name": "Shop", "contactEmail": "shop@example.com", "billingAddress": {
             "company": None, "address1": "Calle Inventada 1", "city": "Madrid", "zip": "28001", "phone": "+34 600 000 000"}}
         with mock.patch.object(setup, "Shopify", return_value=client), mock.patch.object(setup, "find_cli", return_value="x"), \
                 mock.patch.object(setup.Correos, "login") as login:
             self.assertRaises(Stop, page.shop, {"shop": "my-shop.myshopify.com"})
             state = page.shop({"shop": "my-shop.myshopify.com"})
             self.assertEqual((state["values"]["SENDER_STREET"], state["values"]["SENDER_PHONE"]), ("Calle Inventada", "600000000"))
+            self.assertEqual(state["values"]["SENDER_EMAIL"], "shop@example.com")
+            self.assertNotRegex(shopify.SHOP, r"\bemail\b")  # that one is the private email of the owner
             self.assertIn("CORREOS_CLIENT_SECRET", page.save({"ITEM_GRAMS": "300", "SHOPIFY_STORE": "my-shop.myshopify.com"})["wrong"])
             self.done.assert_not_called()
             keys = {name: value for name, value in SETTINGS.items() if name.startswith("CORREOS")}

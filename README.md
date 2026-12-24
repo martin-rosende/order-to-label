@@ -32,7 +32,7 @@ Unofficial project, not affiliated with Correos or Shopify.
 You need a Correos contract with API access and a Shopify shop on any plan.
 
 1. **Open it.** Double-click `Open order-to-label.command` on a Mac, or run `python3 order_to_label.py`. You can also build a Mac app with its own window that needs no Python (see below).
-2. **Connect your shop.** Type your website and approve access in Shopify. It finds your shop and copies your sender address. There is no Shopify app to create. If something is missing, it downloads Shopify's official tool and Node.js for you.
+2. **Connect your shop.** Type your website and approve access in Shopify. It finds your shop and copies your sender address and public email. Check them before you save, because they go on the labels. There is no Shopify app to create. If something is missing, it downloads Shopify's official tool and Node.js for you.
 3. **Paste your Correos keys** and contract numbers.
 
 That is all, and you only do it once. After that, your paid orders are there each time you open it, with the address and weight filled in. Press **Create the ready labels** and confirm.
@@ -46,6 +46,7 @@ To change something later, press **Settings**. To see the intro again, press **H
 - **It continues where it stopped.** If the shipment exists but the label or the tracking failed, only the missing step runs again.
 - **It checks the order again before paying.** If somebody shipped, changed or cancelled it, the tool stops.
 - **Your keys stay on your computer.** They are in `~/.order-to-label/.env`, outside this folder, and on Mac and Linux only your user can read them. There is no server in the middle.
+- **It tells you if the address changed after you paid.** The label has the old one, so you can decide before you finish.
 - **Other websites cannot use it.** The page answers only on your computer, with a new key each time it opens.
 - **It cannot change products, prices or customers.** You approve two permissions: read orders, and add shipments to them.
 
@@ -54,10 +55,11 @@ To change something later, press **Settings**. To see the intro again, press **H
 - Mainland Spain and the Balearic Islands only. The rest of the EU comes next. The Canary Islands, Ceuta, Melilla and countries outside the EU need customs papers, so those orders are stopped.
 - One parcel per order, up to 30 kg.
 - Use it on one computer. Two computers do not share their records.
-- It does not check that the street exists.
+- On Linux, another user of the same computer could see the key of the page while the browser opens.
+- It does not check that the street exists, or that the city matches the postcode.
 - Shopify decides how long its login lasts. If it expires, a button opens the login again.
 - "Open the labels together" takes up to 50 labels.
-- Labels contain customer data and stay in `~/.order-to-label/shipments` until you delete them.
+- Labels contain customer data and stay in `~/.order-to-label/shipments` until you delete them. The Mac app also makes a copy to open it in Preview, and deletes it when you close the app.
 
 ## How the code is organised
 

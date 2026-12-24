@@ -29,7 +29,7 @@
 "use strict";
 const KEY = "__KEY__", $ = id => document.getElementById(id), root = document.documentElement;
 const T = {
-  es: { other: "English", skip: "Saltar", back: "Atrás", next: "Siguiente", start: "Empezar", try: "Probar con pedidos inventados",
+  es: { other: "English", skip: "Saltar", back: "Atrás", next: "Siguiente", start: "Empezar", try: "Probar con pedidos inventados", failed: "No se ha podido abrir. Prueba otra vez",
     press: "Crear etiqueta", note: "Tu pedido va en camino", noteText: "Tu tienda, seguimiento de Correos", stop: "Esta etiqueta ya está hecha",
     bad: "08 es Barcelona, pero el pedido dice Madrid.", good: "28 es Madrid. Todo cuadra.",
     scenes: [["Del pedido a la etiqueta en dos clics", "Recoge tus pedidos de Shopify, crea la etiqueta de Correos y añade el seguimiento. Sin copiar ni pegar nada."],
@@ -38,7 +38,7 @@ const T = {
       ["Un botón y sale la etiqueta", "Crea el envío con tu propio contrato de Correos. Una etiqueta o todas las que estén listas."],
       ["El cliente sabe dónde está su paquete", "El código de seguimiento se añade a Shopify, y Shopify puede avisar al cliente por email."],
       ["Sin envíos repetidos", "Si Correos no responde, el pedido se bloquea hasta que lo compruebes. Tus claves se guardan solo en este ordenador."]] },
-  en: { other: "Español", skip: "Skip", back: "Back", next: "Next", start: "Start", try: "Try it with made-up orders",
+  en: { other: "Español", skip: "Skip", back: "Back", next: "Next", start: "Start", try: "Try it with made-up orders", failed: "It did not open. Try again",
     press: "Create label", note: "Your order is on its way", noteText: "Your shop, Correos tracking", stop: "This label is already made",
     bad: "08 is Barcelona, but the order says Madrid.", good: "28 is Madrid. It all matches.",
     scenes: [["From order to label in two clicks", "It reads your Shopify orders, makes the Correos label and adds the tracking code. You copy and paste nothing."],
@@ -105,8 +105,9 @@ $("next").addEventListener("click", next);
 $("back").addEventListener("click", () => { show(Math.max(0, step - 1)); if (!step) $("next").focus(); });
 $("skip").addEventListener("click", leave);
 $("try").addEventListener("click", async () => {
-  try { await fetch("/api/demo-screen", { method: "POST", headers: { "X-Desk-Key": KEY, "Content-Type": "application/json" }, body: "{}" }); } catch {}  // if it fails, the next page says so
-  leave();
+  // Leave only if the demo is open. The next page could show real orders to somebody who thinks they are made up.
+  const answer = await fetch("/api/demo-screen", { method: "POST", headers: { "X-Desk-Key": KEY, "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+  answer?.ok ? leave() : $("try").textContent = t.failed;
 });
 $("language").addEventListener("click", () => { lang = lang === "es" ? "en" : "es"; t = T[lang]; localStorage.setItem("language", lang); draw(); });
 addEventListener("keydown", event => { if (event.key === "Enter" && event.target === document.body) next(); if (event.key === "ArrowRight" && step < t.scenes.length - 1) next(); if (event.key === "ArrowLeft" && step) show(step - 1); if (event.key === "Escape") leave(); });
