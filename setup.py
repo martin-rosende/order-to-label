@@ -1,23 +1,34 @@
-"""The setup page: connect Shopify, paste the Correos keys, done."""
+"""What the setup page can ask for: connect Shopify, paste the Correos keys, done."""
 
+import hashlib
 import os
+import platform
 import re
-import secrets
 import shutil
 import subprocess
-import threading
+import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
 from address import clean_phone, split_street
 from correos import Correos
 from desk import Desk
-from net import NETWORK_ERRORS, Stop
-from shipping import Store
+from net import NETWORK_ERRORS, Stop, certificates, opener
+from shipping import LOCK, Store
 from shopify import Shopify, find_cli
 
 # Outside the project folder, so keys and labels can never end up in git.
 HOME = Path.home() / ".order-to-label"
+CLI = "5.2.9"
+NODE = "v24.24.0"
+# From https://nodejs.org/dist/v24.24.0/SHASUMS256.txt
+NODE_FILES = {
+    "darwin-arm64": "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14",
+    "darwin-x64": "584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272",
+    "linux-x64": "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937",
+    "win-x64": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+}
 SHOP = r"[a-z0-9][a-z0-9-]*\.myshopify\.com"
 
 # Every setting and what a valid value looks like.
@@ -65,7 +76,7 @@ def find_shop(text):
     try:
         # Every Shopify shop writes its myshopify.com address in its public page.
         request = urllib.request.Request(f"https://{host}/", headers={"User-Agent": "order-to-label"})
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=20, context=certificates) as response:
             page = response.read(3_000_000).decode("utf-8", "replace")
     except NETWORK_ERRORS:
         raise Stop("shop_not_found")
@@ -75,15 +86,58 @@ def find_shop(text):
     return found[1]
 
 
-def install_cli(home):
-    npm = shutil.which("npm")
-    if not npm:
+def use_own_node(home):
+    """Put our copy of Node.js first in PATH. Apps opened with a double click get a very short PATH."""
+    folder = home / "node"
+    places = [str(folder if os.name == "nt" else folder / "bin")] if folder.exists() else []
+    places.append(os.environ.get("PATH", ""))
+    if sys.platform == "darwin":
+        places += ["/opt/homebrew/bin", "/usr/local/bin"]
+    os.environ["PATH"] = os.pathsep.join(places)
+
+
+def has_node():
+    try:
+        version = subprocess.run(["node", "--version"], capture_output=True, text=True, timeout=20).stdout
+        major, minor = re.match(r"v(\d+)\.(\d+)", version).groups()
+        return (int(major), int(minor)) >= (22, 12) and shutil.which("npm") is not None
+    except (OSError, subprocess.SubprocessError, AttributeError):
+        return False
+
+
+def install_node(home):
+    """Download the official Node.js, which Shopify's tool needs, and check that it is the real one."""
+    system = {"darwin": "darwin", "linux": "linux", "win32": "win"}.get(sys.platform)
+    chip = {"arm64": "arm64", "x86_64": "x64", "amd64": "x64"}.get(platform.machine().lower())
+    expected = NODE_FILES.get(f"{system}-{chip}")
+    if not expected:
         raise Stop("no_node")
+    name = f"node-{NODE}-{system}-{chip}"
+    ending = ".zip" if system == "win" else ".tar.gz"
+    with tempfile.TemporaryDirectory(dir=home) as folder:
+        archive = Path(folder) / f"node{ending}"
+        digest = hashlib.sha256()
+        with opener.open(f"https://nodejs.org/dist/{NODE}/{name}{ending}", timeout=60) as response, archive.open("wb") as file:
+            while block := response.read(1 << 20):
+                digest.update(block)
+                file.write(block)
+        if digest.hexdigest() != expected:
+            raise Stop("install_failed", "Node.js checksum")
+        shutil.unpack_archive(archive, folder)
+        shutil.rmtree(home / "node", ignore_errors=True)
+        os.replace(Path(folder) / name, home / "node")
+    use_own_node(home)
+
+
+def install_cli(home):
     home.mkdir(mode=0o700, exist_ok=True)
     try:
-        failed = subprocess.run([npm, "install", "--prefix", str(home), "@shopify/cli@5"], timeout=300).returncode
-    except (OSError, subprocess.TimeoutExpired):
-        failed = True
+        if not has_node():
+            install_node(home)
+        failed = subprocess.run([shutil.which("npm"), "install", "--prefix", str(home), f"@shopify/cli@{CLI}"],
+                                timeout=300).returncode
+    except (*NETWORK_ERRORS, subprocess.SubprocessError, shutil.ReadError) as error:
+        raise Stop("install_failed", type(error).__name__)
     cli = find_cli(home)
     if failed or not cli:
         raise Stop("install_failed")
@@ -105,28 +159,36 @@ def make_desk(settings, home):
 
 
 class Setup:
-    page = Path(__file__).with_name("setup.html")
-    demo = False
+    page = "setup.html"
+    lock = LOCK
     store = None
 
-    def __init__(self, home, done):
-        """done receives the finished desk, so the same page can turn into it."""
-        self.home, self.done = home, done
-        self.key = secrets.token_urlsafe(32)
-        self.lock = threading.Lock()
+    def __init__(self, home, show):
+        """show puts another screen in the same page. It receives the finished desk."""
+        self.home, self.show = home, show
         self.settings = load_settings(home)
-        self.connected = self.finished = False
-        self.actions = {"/api/state": self.state, "/api/shop": self.shop, "/api/save": self.save}
+        self.connected = "SHOPIFY_STORE" in self.settings and find_cli(home) is not None
+        self.finished = False
+        self.shopify = None
+        self.actions = {"/api/state": self.state, "/api/shop": self.shop, "/api/save": self.save, "/api/cancel": self.cancel}
+
+    def cancel(self, _=None):
+        if self.shopify:
+            self.shopify.cancel_login()
+        return {}
 
     def state(self, _):
         # Secrets never go back to the page. It only learns which ones are saved.
-        return {"connected": self.connected, "saved": [n for n in self.settings if n.endswith("SECRET")],
+        return {"connected": self.connected, "complete": not wrong_settings(self.settings),
+                "saved": [n for n in self.settings if n.endswith("SECRET")],
                 "values": {n: v for n, v in self.settings.items() if not n.endswith("SECRET")}}
 
     def shop(self, body):
         with self.lock:
+            if self.finished:
+                raise Stop("finished")
             store = find_shop(str(body.get("shop") or ""))
-            shopify = Shopify(find_cli(self.home) or install_cli(self.home), store)
+            self.shopify = shopify = Shopify(find_cli(self.home) or install_cli(self.home), store)
             # Always ask, so an older login with fewer permissions is replaced.
             if not shopify.login():
                 raise Stop("shopify_login")
@@ -141,7 +203,8 @@ class Setup:
 
     def save(self, body):
         with self.lock:
-            if self.finished:  # a second tab must not touch the keys of the open desk
+            # An old tab must not touch an open desk, or save the keys of one shop in another.
+            if self.finished or body.get("SHOPIFY_STORE") != self.settings.get("SHOPIFY_STORE"):
                 raise Stop("finished")
             settings = dict(self.settings)
             for name in SETTINGS:
@@ -152,6 +215,6 @@ class Setup:
             if not wrong:
                 Correos(settings).login()  # wrong keys stop here and are not saved
                 save_settings(self.home, settings)
-                self.done(make_desk(settings, self.home))
+                self.show(make_desk(settings, self.home))
                 self.finished = True
             return {"wrong": wrong}

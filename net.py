@@ -2,6 +2,8 @@
 
 import http.client
 import json
+import os
+import ssl
 import urllib.error
 import urllib.request
 
@@ -21,7 +23,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 NETWORK_ERRORS = (OSError, http.client.HTTPException)
-opener = urllib.request.build_opener(NoRedirect)
+
+# Some Python installs on Mac come without certificates. The system has its own copy.
+certificates = ssl.create_default_context()
+if not certificates.get_ca_certs() and os.path.exists("/etc/ssl/cert.pem"):
+    certificates.load_verify_locations("/etc/ssl/cert.pem")
+opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=certificates))
 
 
 def post(url, data, headers):

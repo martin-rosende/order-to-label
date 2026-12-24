@@ -83,6 +83,9 @@ class DemoShopify:
     def order(self, order_id: str) -> dict:
         return deepcopy(self._orders[order_id])
 
+    def cancel_login(self) -> None:
+        pass
+
     def add_tracking(self, order: dict, target: dict, code: str, notify: bool) -> None:
         order_id = order["id"].rsplit("/", 1)[-1]
         stored = self._orders[order_id]
@@ -108,7 +111,11 @@ class DemoCorreos:
         self._parcels[code] = deepcopy(parcel)
         return code
 
-    def label(self, code: str) -> bytes:
+    def label(self, *codes: str) -> bytes:
+        time.sleep(0.4)
+        return make_pdf([self._page(code) for code in codes])
+
+    def _page(self, code: str) -> bytes:
         parcel = self._parcels.get(code, {})
         commands = []
 
@@ -150,34 +157,31 @@ class DemoCorreos:
         text(15, 42, 16, code, True)
         rule(27)
 
-        stream = ("\n".join(commands) + "\n").encode("cp1252", errors="replace")
-        objects = [
-            b"<< /Type /Catalog /Pages 2 0 R >>",
-            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 283 425] "
-            b"/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
-            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica "
-            b"/Encoding /WinAnsiEncoding >>",
-            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold "
-            b"/Encoding /WinAnsiEncoding >>",
-            f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"endstream",
-        ]
+        return ("\n".join(commands) + "\n").encode("cp1252", errors="replace")
 
-        # PDF offsets count bytes from the start of the file.
-        pdf = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
-        offsets = []
-        for i, obj in enumerate(objects, 1):
-            offsets.append(len(pdf))
-            pdf.extend(f"{i} 0 obj\n".encode() + obj + b"\nendobj\n")
 
-        xref = len(pdf)
-        size = len(objects) + 1
-        pdf.extend(f"xref\n0 {size}\n".encode())
-        pdf.extend(b"0000000000 65535 f \n")
-        for offset in offsets:
-            pdf.extend(f"{offset:010d} 00000 n \n".encode())
-        pdf.extend(
-            f"trailer\n<< /Size {size} /Root 1 0 R >>\n"
-            f"startxref\n{xref}\n%%EOF\n".encode()
-        )
-        return bytes(pdf)
+def make_pdf(pages: list) -> bytes:
+    """Write a small PDF by hand, one 100 x 150 mm page for each item."""
+    first = 5  # objects 1 to 4 are the catalog, the page list and two fonts
+    kids = " ".join(f"{first + 2 * i} 0 R" for i in range(len(pages)))
+    font = b"<< /Type /Font /Subtype /Type1 /BaseFont /%s /Encoding /WinAnsiEncoding >>"
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
+               f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode(),
+               font % b"Helvetica", font % b"Helvetica-Bold"]
+    for i, stream in enumerate(pages):
+        objects.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 283 425] "
+                       b"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents %d 0 R >>" % (first + 2 * i + 1))
+        objects.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"endstream")
+
+    # PDF offsets count bytes from the start of the file.
+    pdf = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for number, content in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += b"%d 0 obj\n" % number + content + b"\nendobj\n"
+    start = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for offset in offsets:
+        pdf += b"%010d 00000 n \n" % offset
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, start)
+    return bytes(pdf)

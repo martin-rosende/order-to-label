@@ -1,57 +1,111 @@
 """Ship Shopify orders with your own Correos contract.
 
-  python3 order_to_label.py          open the shipping desk (the first time, it helps you set it up)
-  python3 order_to_label.py --demo   try it with made-up orders
-  python3 order_to_label.py setup    change your settings
+  python3 order_to_label.py          open the app (the first time, it helps you set it up)
+  python3 order_to_label.py --demo   open it with made-up orders
 """
 
+import os
+import secrets
+import subprocess
 import sys
 import tempfile
+import threading
 import webbrowser
+from contextlib import contextmanager
 from pathlib import Path
 
 from demo import DemoCorreos, DemoShopify
-from desk import PORT, Desk, open_server
-from setup import HOME, Setup, load_settings, make_desk, wrong_settings
-from shipping import Store
+from desk import Desk
+from net import Stop
+from server import PORT, open_server
+from setup import HOME, Setup, load_settings, make_desk, use_own_node, wrong_settings
+from shipping import LOCK, Store
 from shopify import find_cli
 
 
+class App:
+    """Shows one screen at a time in the same page: the setup, the desk or the demo."""
+
+    def __init__(self, home):
+        self.home = home
+        self.key = secrets.token_urlsafe(32)
+        self.demo_folder = tempfile.TemporaryDirectory()
+        self.server = None
+        self.actions = {"/api/orders-screen": self.show_orders, "/api/setup-screen": self.show_setup,
+                        "/api/demo-screen": self.show_demo, "/api/quit": self.quit}
+        self.screen = Setup(home, self.show)
+        self.show_orders()
+
+    def show(self, screen):
+        self.screen = screen
+
+    @contextmanager
+    def nothing_running(self):
+        """Wait for a shipment in progress. A login is not worth the wait."""
+        self.screen.cancel()
+        if not LOCK.acquire(timeout=120):
+            raise Stop("busy")
+        try:
+            yield
+        finally:
+            LOCK.release()
+
+    def show_orders(self, _=None):
+        with self.nothing_running():
+            settings = load_settings(self.home)
+            ready = not wrong_settings(settings) and find_cli(self.home)
+            self.show(make_desk(settings, self.home) if ready else Setup(self.home, self.show))
+        return {}
+
+    def show_setup(self, _):
+        with self.nothing_running():
+            self.show(Setup(self.home, self.show))
+        return {}
+
+    def show_demo(self, _=None):
+        folder = Path(self.demo_folder.name) / secrets.token_hex(4)  # every demo starts fresh
+        with self.nothing_running():
+            self.show(Desk(DemoShopify(), DemoCorreos(), Store(folder), True, "demo", 300))
+        return {}
+
+    def quit(self, _):
+        with self.nothing_running():
+            threading.Thread(target=self.server.shutdown).start()
+        return {}
+
+
 def main():
-    arguments = sys.argv[1:]
-    if arguments == ["--demo"]:
-        with tempfile.TemporaryDirectory() as folder:
-            return run(Desk(DemoShopify(), DemoCorreos(), Store(Path(folder) / "demo"), True, "demo", 300))
-    if arguments not in ([], ["setup"]):
+    if sys.argv[1:] not in ([], ["--demo"]):
         sys.exit(__doc__)
-    settings = load_settings(HOME)
-    if arguments or wrong_settings(settings) or not find_cli(HOME):
-        return run(None)
-    run(make_desk(settings, HOME))
-
-
-def run(desk):
-    """Serve the desk. With no desk yet, serve the setup page, which turns into the desk."""
+    HOME.mkdir(mode=0o700, exist_ok=True)
+    use_own_node(HOME)
+    link_file = HOME / "link"
+    app = App(HOME)
     try:
-        server = open_server(desk)
+        app.server = open_server(app)
     except OSError:
-        sys.exit(f"Port {PORT} is busy. The desk is probably open already.")
-
-    def finish(new_desk):
-        new_desk.key = server.desk.key
-        server.desk = new_desk
-
-    if desk is None:
-        server.desk = Setup(HOME, finish)
-    link = f"http://127.0.0.1:{PORT}/?key={server.desk.key}"
-    print(f"order-to-label is open in your browser: {link}\nKeep this window open. Press Ctrl+C to close it.", flush=True)
+        # It is open already, so show that page instead of a second copy.
+        if link_file.exists():
+            return webbrowser.open(link_file.read_text())
+        message = f"Another program is using port {PORT}. Close it and open order-to-label again."
+        if getattr(sys, "frozen", False) and sys.platform == "darwin":  # the Mac app has no window to print to
+            subprocess.run(["osascript", "-e", f'display alert "{message}"'])
+        sys.exit(message)
+    if sys.argv[1:]:
+        app.show_demo()
+    link = f"http://127.0.0.1:{PORT}/?key={app.key}"
+    with os.fdopen(os.open(link_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+        file.write(link)
+    print(f"order-to-label is open in your browser: {link}\nPress Ctrl+C to close it.", flush=True)
     webbrowser.open(link)
     try:
-        server.serve_forever()
+        app.server.serve_forever()
     except KeyboardInterrupt:
-        print("\nClosing.")
+        pass
     finally:
-        server.server_close()
+        app.server.server_close()
+        link_file.unlink()
+        app.demo_folder.cleanup()
 
 
 if __name__ == "__main__":
