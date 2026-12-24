@@ -8,14 +8,14 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><div><strong>order-to-label</strong><button id="back" type="button" data-t="back" hidden></button><button id="language" type="button"></button><button id="quit" type="button" data-t="quit"></button></div></header>
 <main class="setup" id="main">
+<div class="bar"><strong>order-to-label</strong><div class="glass"><button id="back" type="button" data-t="back" hidden></button><button id="language" type="button"></button><button id="quit" type="button" data-t="quit"></button></div></div>
 <h1 data-t="title"></h1><p data-t="intro"></p>
-<section class="paper"><h2 data-t="one"></h2><p id="one-text"></p>
+<section class="glass"><h2 data-t="one"></h2><p id="one-text"></p>
   <form id="shop-form" class="shop"><label class="field"><span data-t="shop"></span><input id="shop" placeholder="mitienda.es" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button id="connect" class="main"></button><button id="cancel" type="button" class="quiet" data-t="cancel" hidden></button></form>
   <button id="change" type="button" class="quiet" data-t="change"></button>
   <p class="bad" id="one-error" role="alert"></p></section>
-<section class="paper" id="two"><h2 data-t="two"></h2><p data-t="twoText"></p>
+<section class="glass" id="two"><h2 data-t="two"></h2><p data-t="twoText"></p>
   <form id="keys" novalidate></form><p class="bad" id="two-error" role="alert"></p></section>
 <button id="demo" type="button" data-t="tryDemo"></button>
 </main>
@@ -117,7 +117,7 @@ $("back").addEventListener("click", () => go("/api/orders-screen"));
 $("change").addEventListener("click", () => { state.connected = false; draw(); $("shop").focus(); });
 $("quit").addEventListener("click", async () => {
   try { await api("/api/quit"); } catch (failure) { return $("one-error").textContent = explain(failure); }
-  $("main").replaceChildren(el("section", { class: "paper" }, el("h2", {}, t.closed)));
+  $("main").replaceChildren(el("section", { class: "glass" }, el("h2", {}, t.closed)));
 });
 api("/api/state").then(found => { state = found; draw(); }, failure => { $("one-error").textContent = explain(failure); });
 </script>
