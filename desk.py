@@ -1,5 +1,6 @@
 """What the shipping desk page can ask for."""
 
+import re
 import time
 
 from address import PROVINCES, clean_parcel, order_problems, parcel_from_order, parcel_problems
@@ -90,7 +91,16 @@ class Desk:
         codes = [record["code"] for record in records if record and record["code"]]
         if not codes:
             raise Stop("no_label")
-        return self.correos.label(*codes)
+        try:
+            pdf = self.correos.label(*codes)
+        except Stop as stop:
+            if stop.code != "label_failed":
+                raise
+            pdf = b""
+        # Correos leaves out the labels it cannot find and says nothing, so count the pages.
+        if len(re.findall(rb"/Type\s*/Page\b", pdf)) != len(codes):
+            raise Stop("labels_missing")
+        return pdf
 
     def ship(self, body):
         with self.lock:

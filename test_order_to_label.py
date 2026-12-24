@@ -422,6 +422,11 @@ class DeskTest(unittest.TestCase):
             self.ask("POST", "/api/ship", self.good, {key: order[key] for key in ("id", "updatedAt", "parcel")})
         pdf = self.ask("POST", "/api/labels", self.good, {"ids": ["1001", "1003"]})[1]
         self.assertIn(b"/Count 2 ", pdf)
+        one = self.desk.correos.label("DEMO")
+        for answer in ({"return_value": one}, {"side_effect": Stop("label_failed")}):
+            with mock.patch.object(self.desk.correos, "label", **answer):
+                status, body = self.ask("POST", "/api/labels", self.good, {"ids": ["1001", "1003"]})
+            self.assertEqual((status, json.loads(body)["error"]), (409, "labels_missing"))
 
     def test_change_screen_and_quit(self):
         self.assertEqual(self.ask("POST", "/api/setup-screen", self.good, {})[0], 200)
