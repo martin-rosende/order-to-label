@@ -1,0 +1,147 @@
+"""Ship one order. The rule above all others: never pay for two shipments.
+
+Each order has one small record on disk, and it only moves forward:
+
+  sending   written before we ask Correos. If it stays here, we do not know what happened.
+  created   Correos gave us a tracking code.
+  labelled  the label PDF is saved.
+  done      Shopify has the tracking code.
+"""
+
+import json
+import os
+import re
+import time
+
+from address import order_problems, parcel_problems
+from net import Stop
+
+
+class Store:
+    """Records and labels in a private folder. Records hold no customer data."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    def path(self, order_id, kind):
+        if not re.fullmatch(r"[0-9]{1,20}", order_id):
+            raise Stop("shopify_failed", "Bad order id")
+        return self.folder / f"{order_id}.{kind}"
+
+    def read(self, order_id):
+        try:
+            text = self.path(order_id, "json").read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+        try:
+            return json.loads(text)
+        except ValueError:
+            # A damaged record still proves that somebody tried.
+            return {"id": order_id, "name": order_id, "state": "sending", "code": None,
+                    "notify": False, "time": 0}
+
+    def all(self):
+        return [self.read(path.stem) for path in self.folder.glob("*.json")]
+
+    def start(self, record):
+        """Create the record. Fails if one exists, even if two programs try at once."""
+        path = self.path(record["id"], "json")
+        try:
+            handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            raise Stop("busy")
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            json.dump(record, file)
+            file.flush()
+            os.fsync(file.fileno())
+        self.sync_folder()
+
+    def save(self, order_id, kind, data):
+        """Replace a file in one step, so a crash leaves the old one or the new one."""
+        path = self.path(order_id, kind)
+        temporary = path.with_name(path.name + ".tmp")
+        handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(handle, "wb") as file:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+        self.sync_folder()
+
+    def update(self, record, **changes):
+        record.update(changes)
+        self.save(record["id"], "json", json.dumps(record).encode())
+
+    def remove(self, order_id):
+        self.path(order_id, "json").unlink()
+
+    def sync_folder(self):
+        if os.name == "posix":
+            handle = os.open(self.folder, os.O_RDONLY)
+            try:
+                os.fsync(handle)
+            finally:
+                os.close(handle)
+
+
+def valid_code(code):
+    return isinstance(code, str) and re.fullmatch(r"[A-Z0-9]{10,30}", code) is not None
+
+
+def ship(order_id, parcel, updated_at, notify, shopify, correos, store):
+    """Do every step this order still needs. Safe to call again after a failure."""
+    record = store.read(order_id)
+    if record is None:
+        record = register(order_id, parcel, updated_at, notify, shopify, correos, store)
+    if record["state"] == "sending":
+        raise Stop("no_answer")
+    if record["state"] == "created":
+        store.save(order_id, "pdf", correos.label(record["code"]))
+        store.update(record, state="labelled")
+    if record["state"] == "labelled":
+        shopify.add_tracking(shopify.order(order_id), record["code"], record["notify"])
+        store.update(record, state="done")
+    return record
+
+
+def register(order_id, parcel, updated_at, notify, shopify, correos, store):
+    # The page may be old. Somebody else may have shipped, changed or cancelled the order.
+    order = shopify.order(order_id)
+    if order["updatedAt"] != updated_at:
+        raise Stop("order_changed")
+    if order_problems(order) or parcel_problems(parcel):
+        raise Stop("has_problems")
+    correos.login()
+    record = {"id": order_id, "name": order["name"], "state": "sending", "code": None,
+              "notify": notify, "time": int(time.time())}
+    store.start(record)
+    try:
+        code = correos.register(order["name"].lstrip("#"), parcel)
+    except Stop as stop:
+        if stop.code == "rejected":
+            store.remove(order_id)
+            raise
+        raise Stop("no_answer")
+    except Exception as error:
+        # Any other failure may hide a shipment that exists, so the record stays.
+        raise Stop("no_answer", type(error).__name__)
+    if not valid_code(code):
+        raise Stop("no_answer", "Correos sent no tracking code")
+    print(f"{order['name']}: {code}", flush=True)  # kept on screen in case the disk is full
+    store.update(record, state="created", code=code)
+    return record
+
+
+def resolve(order_id, code, store):
+    """The user looked in Correos and tells us if the shipment exists."""
+    record = store.read(order_id)
+    if not record or record["state"] != "sending":
+        raise Stop("busy")
+    if code is None:
+        store.remove(order_id)
+        return None
+    if not valid_code(code):
+        raise Stop("bad_code")
+    store.update(record, state="created", code=code)
+    return record
