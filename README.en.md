@@ -12,7 +12,9 @@ Free, for small shops in Spain. Two clicks and the label is ready, with your own
 ![No Python packages](https://img.shields.io/badge/Python_packages-none-15803D)
 [![MIT license](https://img.shields.io/badge/license-MIT-334155)](LICENSE)
 
-![The short intro, then fixing an address and making a label in the demo](docs/demo.gif)
+https://github.com/user-attachments/assets/7d513df9-169d-410c-bd22-47bd2f4f2f67
+
+The video is in Spanish.
 
 [Español](README.md)
 
@@ -43,6 +45,8 @@ python3 order_to_label.py --demo
 On Windows, write `py` instead of `python3`.
 
 Nothing in the demo is real and it needs no account or keys, so you can try everything. It has seven made-up orders with real problems: a province that does not match its postcode, a street with no number, customs, and a shipment that Correos never answers.
+
+![The short intro, then fixing an address and making a label in the demo](docs/demo.gif)
 
 ## What it does for you
 
