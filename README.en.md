@@ -28,15 +28,25 @@ So I learned how Shopify and Correos work inside and built this. It has been rea
 
 I am still learning. **If something fails, is confusing or is missing, please [tell me](https://github.com/martin-rosende/order-to-label/issues).** You do not need to know how to code. Sign in to GitHub, which is free, and say what you did and what you saw. Never share keys or customer data. If it helps you, I would love to know that too.
 
+## What about the official Correos app?
+
+It exists, it is free and it also uses your contract: [Correos Ecommerce](https://apps.shopify.com/correos-ecommerce). If you have no contract, look at Shopify Shipping, Sendcloud or Packlink. **If one of them works well for you, stay with it.**
+
+This one is for people who want something small that does one job, shows every address before you pay, and sends customer data to nobody but Shopify and Correos.
+
 ## Try it in one minute
 
-Nothing in the demo is real, so press everything. You need [Python](https://www.python.org/downloads/) 3.9 or newer and nothing else: no account, no keys. Press the green **Code** button, then **Download ZIP**, and unzip it. Open Terminal (or Command Prompt on Windows) in that folder and run:
+**On a Mac with an Apple chip** (M1 or newer, macOS 13 or newer), [download the app](https://github.com/martin-rosende/order-to-label/releases/latest/download/order-to-label-mac.zip) and unzip it. You need nothing else. The first time, the Mac warns you because the app is not signed with an Apple account: close the warning, go to System Settings, Privacy & Security, and press **Open Anyway**. The introduction takes you to the demo.
+
+**On Windows, Linux or another Mac,** you only need [Python](https://www.python.org/downloads/) 3.9 or newer. Press the green **Code** button, then **Download ZIP**, and unzip it. Open Terminal (or Command Prompt on Windows) in that folder and run:
 
 ```
 python3 order_to_label.py --demo
 ```
 
-On Windows, write `py` instead of `python3`. The demo has seven made-up orders with real problems: a province that does not match its postcode, a street with no number, customs, and a shipment that Correos never answers.
+On Windows, write `py` instead of `python3`.
+
+Nothing in the demo is real and it needs no account or keys, so press everything. It has seven made-up orders with real problems: a province that does not match its postcode, a street with no number, customs, and a shipment that Correos never answers.
 
 ## What it does for you
 
@@ -88,7 +98,7 @@ More in [SECURITY.md](SECURITY.md).
 
 You need a Shopify shop, on any plan, and a Correos contract with API access. If you are not sure that you have it, ask Correos.
 
-1. **Open it.** Double-click `Abrir order-to-label.command` on a Mac or `Abrir order-to-label.bat` on Windows. On Linux, run `python3 order_to_label.py`.
+1. **Open it.** Open the Mac app or, if you downloaded the code, double-click `Abrir order-to-label.command` on a Mac or `Abrir order-to-label.bat` on Windows. On Linux, run `python3 order_to_label.py`.
 2. **Connect your shop.** Type your website and approve access in Shopify. There is no Shopify app to create.
 3. **Paste your Correos keys** and contract numbers. Check the sender, because it goes on the labels.
 
