@@ -18,15 +18,11 @@ Free, for small shops in Spain. Two clicks and the label is ready, with your own
 
 </div>
 
-## Why I made this
+## Why it exists
 
-Hi, I'm Martin, a business and data student from Madrid. I also run the online shop of a small clothing brand.
+Preparing a Shopify shipment with Correos by hand means copying the address box by box, making the label and going back to Shopify to paste the tracking code. One wrong digit in the postcode can send the parcel to another city.
 
-For every order I did the same thing: copy the address from Shopify, paste it in Correos box by box, make the label, copy the tracking code and paste it back in Shopify. It is boring, and one wrong digit in a postcode can send the parcel to another city.
-
-So I learned how Shopify and Correos work inside and built this. It has been really useful for me, and I am sharing it for free because I am sure I am not the only one with this problem.
-
-I am still learning. **If something fails, is confusing or is missing, please [tell me](https://github.com/martin-rosende/order-to-label/issues).** You do not need to know how to code. Sign in to GitHub, which is free, and say what you did and what you saw. Never share keys or customer data. If it helps you, I would love to know that too.
+order-to-label does those steps for you and, before you pay, checks that the postcode and the province match. It started in the online shop of a small clothing brand, which repeated that work for every order.
 
 ## What about the official Correos app?
 
@@ -46,7 +42,7 @@ python3 order_to_label.py --demo
 
 On Windows, write `py` instead of `python3`.
 
-Nothing in the demo is real and it needs no account or keys, so press everything. It has seven made-up orders with real problems: a province that does not match its postcode, a street with no number, customs, and a shipment that Correos never answers.
+Nothing in the demo is real and it needs no account or keys, so you can try everything. It has seven made-up orders with real problems: a province that does not match its postcode, a street with no number, customs, and a shipment that Correos never answers.
 
 ## What it does for you
 
@@ -56,12 +52,12 @@ Nothing in the demo is real and it needs no account or keys, so press everything
 | **Finds the mistake before you pay** | The first two digits of a Spanish postcode are the province. If they do not match the order, you see it, and one click fixes the province when the city agrees with the postcode. |
 | **One label or all of them** | You see what will be sent and choose which ones. All the labels open in one file, ready to print. |
 | **Lets you change your mind** | Cancel a label with one button. Correos cancels the shipment, Shopify removes the code and the order comes back to the list. |
-| **Helps you pack** | It shows the items, the note of the order and the shipping the customer chose. |
+| **Helps you pack** | It shows the items, the order note and the shipping the customer chose. |
 | **Tells the customer** | The tracking code goes to Shopify, and Shopify can send the email. |
 
-It looks for new orders by itself. If you correct a weight, it remembers it for the next order with the same product and quantity. It speaks Spanish and English, and it has a dark mode.
+It looks for new orders by itself. If you correct a weight, it remembers it for the next order with the same product and quantity. It is available in Spanish and English, and it has a dark mode.
 
-> **Status: new, but real.** On 24 December 2026 it made its first real Correos labels, for test orders. The label, the tracking code in Shopify and the email all worked, and then the shipments were cancelled. It is still young, so check your first labels.
+> **Status: version 1.0, just released.** On 24 December 2026 it made its first real Correos labels, for test orders. The label, the tracking code in Shopify and the email all worked, and then the shipments were cancelled. Check your first labels carefully.
 
 ## It never pays twice by itself
 
@@ -82,7 +78,7 @@ stateDiagram-v2
 - An old browser tab cannot ship an order again.
 - Cancelling works the same way: if Correos does not answer, the label is blocked until you finish.
 
-To check it, [a simulation](tests/simulate.py) clicks around the app at random while answers get lost, the program crashes, the disk fills up and the user double-clicks. In 160,000 actions no order had two paid shipments and no tracking code was lost. A shorter run of it is part of every push.
+To check it, [a simulation](tests/simulate.py) uses the app at random while answers get lost, the program crashes, the disk fills up and the user double-clicks. In 160,000 actions no order had two paid shipments and no tracking code was lost. A shorter run of it is part of every push.
 
 ## Your keys and your customers' data
 
@@ -96,7 +92,7 @@ More in [SECURITY.md](SECURITY.md).
 
 ## Use it with your shop
 
-You need a Shopify shop, on any plan, and a Correos contract with API access. If you are not sure that you have it, ask Correos.
+You need a Shopify shop, on any plan, and a Correos contract with API access. If you are not sure whether you have it, ask Correos.
 
 1. **Open it.** Open the Mac app or, if you downloaded the code, double-click `Abrir order-to-label.command` on a Mac or `Abrir order-to-label.bat` on Windows. On Linux, run `python3 order_to_label.py`.
 2. **Connect your shop.** Type your website and approve access in Shopify. There is no Shopify app to create.
@@ -110,8 +106,12 @@ You only do this once. After that, your paid orders are there each time you open
 - One parcel per order, up to 30 kg, and up to 50 labels in one file.
 - Use it on one computer. Two computers do not share their records.
 - It does not check that the street exists, or that the city matches the postcode.
-- **Windows is a beta.** The tests run there on every push, but nobody has used the app by hand yet. If you try it, tell me how it goes.
+- **Windows is a beta.** The tests run there on every push, but nobody has used the app by hand yet. If you try it, share the result in an issue.
 - You can cancel a label from the app for 30 days, and only if Correos does not have the parcel yet. If you have just made it, you may have to wait a few minutes.
+
+## Help and suggestions
+
+If something fails, you have a question or something is missing, [open an issue](https://github.com/martin-rosende/order-to-label/issues). A free GitHub account is enough, and you do not need to know how to code. If it is a bug, explain what you did and what happened. Never include keys or customer data.
 
 ## The code
 

@@ -18,15 +18,11 @@ Gratis, para tiendas pequeñas de España. Dos clics y tienes la etiqueta, con t
 
 </div>
 
-## Por qué lo he hecho
+## Por qué existe
 
-Hola, soy Martín, estudio empresa y datos en Madrid. También llevo la tienda online de una marca pequeña de ropa.
+Preparar a mano un envío de Shopify con Correos obliga a copiar la dirección casilla por casilla, crear la etiqueta y volver a Shopify para pegar el código de seguimiento. Una sola cifra mal en el código postal puede mandar el paquete a otra ciudad.
 
-Con cada pedido hacía lo mismo: copiar la dirección de Shopify, pegarla en Correos casilla por casilla, crear la etiqueta, copiar el código de seguimiento y volver a pegarlo en Shopify. Es un rollo, y una cifra mal en el código postal puede mandar el paquete a otra ciudad.
-
-Así que aprendí cómo funcionan Shopify y Correos por dentro y monté esto. A mí me ha sido súper útil, y lo comparto gratis porque seguro que no soy el único con este problema.
-
-Sigo aprendiendo. **Si algo falla, no se entiende o echas algo en falta, [dímelo](https://github.com/martin-rosende/order-to-label/issues).** No hace falta saber programar: entra en GitHub, que es gratis, y cuéntame qué hiciste y qué viste. No pongas nunca claves ni datos de clientes. Y si te sirve, también me encantará saberlo.
+order-to-label hace esos pasos por ti y, antes de que pagues, comprueba que el código postal y la provincia cuadran. Nació en la tienda online de una marca pequeña de ropa, que repetía ese trabajo con cada pedido.
 
 ## ¿Y la app oficial de Correos?
 
@@ -46,22 +42,22 @@ python3 order_to_label.py --demo
 
 En Windows, escribe `py` en vez de `python3`.
 
-En la demo nada es real y no pide cuenta ni claves, así que toca todo lo que quieras. Tiene siete pedidos inventados con problemas de verdad: una provincia que no cuadra con el código postal, una calle sin número, una aduana y un envío al que Correos nunca responde.
+En la demo nada es real y no pide cuenta ni claves, así que puedes probarlo todo. Tiene siete pedidos inventados con problemas de verdad: una provincia que no cuadra con el código postal, una calle sin número, una aduana y un envío al que Correos nunca responde.
 
 ## Qué hace por ti
 
 | | |
 |---|---|
 | **Se acabó copiar** | Tus pedidos pagados ya están ahí, con el nombre, la dirección y el peso puestos. |
-| **Ve el error antes de pagar** | Las dos primeras cifras del código postal son la provincia. Si no cuadran con el pedido, te avisa. Si la ciudad coincide con el código, la provincia se arregla con un clic. |
+| **Ve el error antes de pagar** | Las dos primeras cifras del código postal son la provincia. Si no cuadran con el pedido, te avisa. Si la ciudad coincide con el código, la provincia se corrige con un clic. |
 | **Una etiqueta o todas** | Ves qué se va a enviar y eliges cuáles. Todas se abren en un solo archivo, listo para imprimir. |
 | **Te deja cambiar de idea** | Anula una etiqueta con un botón. Correos anula el envío, Shopify quita el código y el pedido vuelve a la lista. |
 | **Te ayuda a preparar el paquete** | Muestra los artículos, la nota del pedido y el envío que eligió el cliente. |
 | **Avisa al cliente** | El código de seguimiento va a Shopify, y Shopify puede mandar el email. |
 
-Busca pedidos nuevos solo. Si corriges un peso, lo recuerda para el próximo pedido con el mismo producto y cantidad. Está en español y en inglés, y tiene modo oscuro.
+Los pedidos nuevos aparecen solos. Si corriges un peso, lo recuerda para el próximo pedido con el mismo producto y cantidad. Está en español y en inglés, y tiene modo oscuro.
 
-> **Estado: nuevo, pero de verdad.** El 24 de diciembre de 2026 creó sus primeras etiquetas reales de Correos, con pedidos de prueba. La etiqueta, el seguimiento en Shopify y el email funcionaron, y después se anularon los envíos. Todavía es joven, así que revisa tus primeras etiquetas.
+> **Estado: versión 1.0, recién publicada.** El 24 de diciembre de 2026 creó sus primeras etiquetas reales de Correos, con pedidos de prueba. La etiqueta, el seguimiento en Shopify y el email funcionaron, y después se anularon los envíos. Revisa bien tus primeras etiquetas.
 
 ## Nunca paga dos veces por su cuenta
 
@@ -114,8 +110,12 @@ Solo se hace una vez. Después, tus pedidos pagados están ahí cada vez que la 
 - Un paquete por pedido, hasta 30 kg, y hasta 50 etiquetas en un archivo.
 - Úsala en un solo ordenador. Dos ordenadores no comparten sus fichas.
 - No comprueba que la calle exista ni que la ciudad sea la del código postal.
-- **Windows es una beta.** Las pruebas se ejecutan allí con cada cambio, pero nadie ha usado aún la app a mano. Si la pruebas, cuéntame qué tal.
+- **Windows es una beta.** Las pruebas se ejecutan allí con cada cambio, pero aún no la ha probado ninguna persona. Si la pruebas, cuenta el resultado en un issue.
 - Puedes anular una etiqueta desde la app durante 30 días, y solo si Correos no tiene aún el paquete. Si la acabas de crear, puede que tengas que esperar unos minutos.
+
+## Ayuda y sugerencias
+
+Si algo falla, tienes dudas o echas algo en falta, [abre un issue](https://github.com/martin-rosende/order-to-label/issues). Basta con una cuenta gratuita de GitHub y no hace falta saber programar. Si es un fallo, explica qué hiciste y qué ocurrió. No incluyas nunca claves ni datos de clientes.
 
 ## El código
 
