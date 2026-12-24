@@ -23,7 +23,7 @@ const T = {
     demo: "Demo: nada es real", refresh: "Actualizar", connect: "Conectar Shopify", waiting: "Aprueba el acceso en la ventana de Shopify que se acaba de abrir.", other: "English", loading: "Cargando pedidos…",
     count: n => n === 1 ? "1 pedido por enviar" : `${n} pedidos por enviar`, empty: "Todo enviado", emptyText: "Cuando entre un pedido pagado, aparecerá aquí solo.",
     all: n => `Crear las ${n} etiquetas listas`, ready: "Lista para crear", toReady: "Lista", toFix: "Revisar", toDone: "Hecha", toCheck: "Sin confirmar", toFinish: "Falta un paso", none: "Falta la dirección", 
-    more: "Solo se ven los 50 pedidos más antiguos. Envía estos y actualiza.", today: "Enviados en las últimas 24 h", open: "Abrir etiqueta", openAll: n => `Abrir las ${n} etiquetas juntas`, print: "Abrir para imprimir", opening: "Abriendo…",
+    more: "Solo se ven los 50 pedidos más antiguos. Envía estos y actualiza.", today: "Enviados en las últimas 24 h", older: n => `Anteriores, hasta 30 días (${n})`, open: "Abrir etiqueta", openAll: n => `Abrir las ${n} etiquetas juntas`, print: "Abrir para imprimir", opening: "Abriendo…",
     name: "Nombre", lastName: "Apellidos", street: "Calle", number: "Número", complement: "Piso, puerta y otros datos", postcode: "Código postal",
     city: "Ciudad", province: "Provincia", phone: "Teléfono", email: "Email", grams: "Peso en gramos", guess: "peso estimado", service: "Servicio",
     premium: "Paq Premium", standard: "Paq Estándar", pack: "Para meter en la caja", note: "Nota del pedido", chosen: s => `El cliente eligió: ${s}`, useProvince: p => `Cambiar la provincia a ${p}`, notify: "Que Shopify avise al cliente por email",
@@ -31,6 +31,8 @@ const T = {
     route: (d, p) => `${d} es ${p}. Todo cuadra.`, blank: "El código de barras sale al crear la etiqueta.", edit: "Cambiar datos", fixTitle: "Corrige esto y sigue", editTitle: "Datos del envío", routeBad: (d, p, o) => `${d} es ${p}, pero el pedido dice ${o || "otra cosa"}.`, routeCustoms: (d, p) => `${d} es ${p}. Pasa por aduana.`, routeNone: "Escribe un código postal español de 5 cifras.",
     create: "Crear etiqueta", sure: "¿Crear este envío?", sureAll: n => `¿Crear ${n} envíos?`, real: "Se creará un envío real en Correos, con cargo a tu contrato.", fake: "Es una demo. No se crea ni se paga nada.",
     yes: "Sí, crear", cancel: "Cancelar", working: (i, n) => n > 1 ? `Creando ${i} de ${n}…` : "Creando la etiqueta…", settings: "Ajustes", how: "Cómo funciona", leaveDemo: "Salir de la demo", quit: "Cerrar programa", closed: "order-to-label está cerrado", closedText: "Ya puedes cerrar esta pestaña.", gone: n => `${n} ya no está pendiente en Shopify.`, changed: "Este pedido ha cambiado en Shopify. Revisa los datos nuevos.", done: "Etiqueta guardada y seguimiento añadido a Shopify.",
+    void: "Anular", sureVoid: n => `¿Anular la etiqueta de ${n}?`, yesVoid: "Sí, anular", keep: "No, dejarla", voided: n => `Etiqueta de ${n} anulada. El pedido vuelve a la lista en un momento.`, toVoid: "Falta anular", halfAsk: "Correos no respondió al anular. No uses esta etiqueta hasta terminar.", finishVoid: "Terminar de anular",
+    voidText: "Correos anula el envío y Shopify quita el seguimiento. No se puede deshacer.", voidWarn: "No la anules si el paquete ya está en Correos. Si el cliente ya recibió el email con el código, avísale tú.", halfVoid: "El envío está anulado en Correos, pero Shopify aún tiene el código.",
     next: "Siguiente pedido", copy: "Copiar código", copied: "Copiado", finish: "Terminar",
     created: "El envío existe, pero falta guardar la etiqueta. Al terminar no se crea otro envío.", labelled: "La etiqueta está guardada. Ábrela y comprueba que es de este cliente. Al terminar, el seguimiento se añade a Shopify.", moved: "La dirección ha cambiado en Shopify después de crear el envío. La etiqueta lleva la anterior.",
     sending: "Correos no confirmó este envío",
@@ -41,7 +43,7 @@ const T = {
       too_long: f => `Demasiado largo, 100 caracteres como máximo: ${f.toLowerCase()}`, phone: "El teléfono debe tener 9 cifras. También puedes dejarlo vacío", weight: "Escribe el peso, hasta 30.000 g", customs: "Canarias, Ceuta y Melilla necesitan papeles de aduana. Esta herramienta aún no los hace",
       country: (f, d) => `Solo se envía a España. Este pedido va a: ${d}`, cancelled: "El pedido está cancelado", unpaid: "El pedido no está pagado", not_waiting: "El pedido ya está enviado o en pausa en Shopify",
       no_address: "El pedido no tiene dirección de envío", too_big: "El pedido tiene demasiados artículos distintos. Envíalo a mano", many_locations: "El pedido sale de varios almacenes", pickup: "El cliente recoge el pedido o es entrega local" },
-    e: { address_changed: "La dirección ha cambiado en Shopify después de crear el envío. La etiqueta lleva la anterior. Si está bien así, pulsa Terminar otra vez.", no_answer: "Correos no confirmó el envío. No lo repitas: sigue los pasos de abajo.", rejected: "Correos rechazó los datos y no creó el envío.", order_changed: "El pedido ha cambiado en Shopify. Pulsa Actualizar y revísalo.",
+    e: { address_changed: "La dirección ha cambiado en Shopify después de crear el envío. La etiqueta lleva la anterior. Si está bien así, pulsa Terminar otra vez.", void_failed: "Correos no ha anulado la etiqueta. Una etiqueta nueva tarda unos minutos en poder anularse. Espera y prueba otra vez.", void_unknown: "Correos no ha respondido. Quizá la etiqueta ya está anulada: no la uses y pulsa Terminar de anular.", untrack_failed: "Correos ya ha anulado el envío, pero Shopify no ha quitado el código. Pulsa Terminar de anular.", no_answer: "Correos no confirmó el envío. No lo repitas: sigue los pasos de abajo.", rejected: "Correos rechazó los datos y no creó el envío.", order_changed: "El pedido ha cambiado en Shopify. Pulsa Actualizar y revísalo.",
       has_problems: "El pedido todavía tiene algo que corregir. Pulsa Actualizar.", label_failed: "El envío existe, pero no llegó la etiqueta. Pulsa Terminar.", tracking_failed: "La etiqueta está guardada, pero Shopify no aceptó el seguimiento.",
       login_failed: "Correos no aceptó las claves. Revísalas en Ajustes.", shopify_login: "La sesión de Shopify ha caducado.", shopify_failed: "No se pudo hablar con Shopify. Pulsa Actualizar.", busy: "Este pedido ya ha cambiado. Pulsa Actualizar.", labels_missing: "Correos no devolvió todas las etiquetas juntas. Ábrelas una a una.", no_label: "No encuentro esa etiqueta. Pulsa Actualizar.", bad_code: "Ese código no es válido o ya es de otro pedido. Cópialo entero desde Correos.", too_soon: "Correos aún podría terminar el envío. Espera 10 minutos y búscalo otra vez.",
       offline: "El programa se ha cerrado. Ábrelo otra vez.", other: "Algo ha fallado. Pulsa Actualizar." } },
@@ -49,7 +51,7 @@ const T = {
     demo: "Demo: nothing is real", refresh: "Refresh", connect: "Connect Shopify", waiting: "Approve access in the Shopify window that just opened.", other: "Español", loading: "Loading orders…",
     count: n => n === 1 ? "1 order to ship" : `${n} orders to ship`, empty: "All shipped", emptyText: "New paid orders show up here by themselves.",
     all: n => `Create the ${n} ready labels`, ready: "Ready to create", toReady: "Ready", toFix: "Check", toDone: "Done", toCheck: "Not confirmed", toFinish: "One step left", none: "No address yet", 
-    more: "Only the 50 oldest orders are shown. Ship these, then refresh.", today: "Shipped in the last 24 h", open: "Open label", openAll: n => `Open the ${n} labels together`, print: "Open to print", opening: "Opening…",
+    more: "Only the 50 oldest orders are shown. Ship these, then refresh.", today: "Shipped in the last 24 h", older: n => `Before that, up to 30 days (${n})`, open: "Open label", openAll: n => `Open the ${n} labels together`, print: "Open to print", opening: "Opening…",
     name: "Name", lastName: "Last name", street: "Street", number: "Number", complement: "Floor, door and other details", postcode: "Postcode",
     city: "City", province: "Province", phone: "Phone", email: "Email", grams: "Weight in grams", guess: "estimated weight", service: "Service",
     premium: "Paq Premium", standard: "Paq Estándar", pack: "To put in the box", note: "Order note", chosen: s => `The customer chose: ${s}`, useProvince: p => `Change the province to ${p}`, notify: "Let Shopify email the customer",
@@ -57,6 +59,8 @@ const T = {
     route: (d, p) => `${d} is ${p}. It all matches.`, blank: "The barcode appears when you create the label.", edit: "Change details", fixTitle: "Fix this to continue", editTitle: "Shipment details", routeBad: (d, p, o) => `${d} is ${p}, but the order says ${o || "something else"}.`, routeCustoms: (d, p) => `${d} is ${p}. It goes through customs.`, routeNone: "Type a Spanish postcode with 5 digits.",
     create: "Create label", sure: "Create this shipment?", sureAll: n => `Create ${n} shipments?`, real: "This creates a real Correos shipment, charged to your contract.", fake: "This is a demo. Nothing is created or paid.",
     yes: "Yes, create", cancel: "Cancel", working: (i, n) => n > 1 ? `Creating ${i} of ${n}…` : "Creating the label…", settings: "Settings", how: "How it works", leaveDemo: "Leave the demo", quit: "Quit", closed: "order-to-label is closed", closedText: "You can close this tab.", gone: n => `${n} is no longer waiting in Shopify.`, changed: "This order changed in Shopify. Check the new details.", done: "Label saved and tracking added to Shopify.",
+    void: "Cancel label", sureVoid: n => `Cancel the label of ${n}?`, yesVoid: "Yes, cancel it", keep: "No, keep it", voided: n => `The label of ${n} is cancelled. The order comes back to the list in a moment.`, toVoid: "Finish cancelling", halfAsk: "Correos did not answer. Do not use this label until you finish cancelling.", finishVoid: "Finish cancelling",
+    voidText: "Correos cancels the shipment and Shopify removes the tracking code. You cannot undo it.", voidWarn: "Do not cancel it if Correos already has the parcel. If the customer already got the email with the code, tell them yourself.", halfVoid: "The shipment is cancelled in Correos, but Shopify still has the code.",
     next: "Next order", copy: "Copy code", copied: "Copied", finish: "Finish",
     created: "The shipment exists, but the label is not saved yet. Finishing does not create another one.", labelled: "The label is saved. Open it and check that it is for this customer. Finishing adds the tracking code to Shopify.", moved: "The address changed in Shopify after the shipment was made. The label has the old one.",
     sending: "Correos did not confirm this shipment",
@@ -67,12 +71,12 @@ const T = {
       too_long: f => `Too long, 100 characters at most: ${f.toLowerCase()}`, phone: "The phone needs 9 digits. You can also leave it empty", weight: "Type the weight, up to 30,000 g", customs: "The Canary Islands, Ceuta and Melilla need customs papers. This tool does not make them yet",
       country: (f, d) => `Only Spain is supported. This order goes to: ${d}`, cancelled: "The order is cancelled", unpaid: "The order is not paid", not_waiting: "The order is already shipped or on hold in Shopify",
       no_address: "The order has no shipping address", too_big: "The order has too many different items. Ship it by hand", many_locations: "The order ships from more than one location", pickup: "The order is a pickup or a local delivery" },
-    e: { address_changed: "The address changed in Shopify after the shipment was made. The label has the old one. If that is right, press Finish again.", no_answer: "Correos did not confirm the shipment. Do not repeat it: follow the steps below.", rejected: "Correos rejected the data and did not create the shipment.", order_changed: "The order changed in Shopify. Press Refresh and check it.",
+    e: { address_changed: "The address changed in Shopify after the shipment was made. The label has the old one. If that is right, press Finish again.", void_failed: "Correos did not cancel the label. A new label can take a few minutes before it can be cancelled. Wait and try again.", void_unknown: "Correos did not answer. The label may be cancelled already: do not use it, and press Finish cancelling.", untrack_failed: "Correos has cancelled the shipment, but Shopify did not remove the code. Press Finish cancelling.", no_answer: "Correos did not confirm the shipment. Do not repeat it: follow the steps below.", rejected: "Correos rejected the data and did not create the shipment.", order_changed: "The order changed in Shopify. Press Refresh and check it.",
       has_problems: "The order still needs a fix. Press Refresh.", label_failed: "The shipment exists, but the label did not arrive. Press Finish.", tracking_failed: "The label is saved, but Shopify did not accept the tracking code.",
       login_failed: "Correos did not accept the keys. Check them in Settings.", shopify_login: "The Shopify session has expired.", shopify_failed: "Could not reach Shopify. Press Refresh.", busy: "This order has already changed. Press Refresh.", labels_missing: "Correos did not return all the labels together. Open them one by one.", no_label: "That label is missing. Press Refresh.", bad_code: "That code is not valid, or another order has it. Copy all of it from Correos.", too_soon: "Correos may still finish the shipment. Wait 10 minutes and look again.",
       offline: "The program is closed. Open it again.", other: "Something failed. Press Refresh." } } };
 let lang = localStorage.getItem("language") === "en" ? "en" : "es", t = T[lang];
-let data = null, current = null, busy = "", fresh = null, lastSync = 0;
+let data = null, current = null, busy = "", fresh = null, lastSync = 0, older = false;
 
 // Text always goes in as text, never as HTML, because customers write it.
 function el(tag, props = {}, ...children) {
@@ -99,7 +103,7 @@ function say(failure) {
   const written = /[A-Z0-9]{10}/.test(failure.detail);
   if (failure.error === "no_answer" && !written) return $("say").replaceChildren();  // the page below already explains it
   const detail = failure.detail && (failure.error !== "no_answer" || written) ? ` (${failure.detail})` : "";
-  $("say").replaceChildren(el("p", {}, failure.text || (t.e[failure.error] || t.e.other) + detail, failure.error === "shopify_login" ? button(t.connect, connect) : failure.cancel ? button(t.cancel, () => api("/api/cancel")) : ""));
+  $("say").replaceChildren(el("p", { class: failure.good ? "fine" : null }, failure.text || (t.e[failure.error] || t.e.other) + detail, failure.error === "shopify_login" ? button(t.connect, connect) : failure.cancel ? button(t.cancel, () => api("/api/cancel")) : ""));
 }
 const explain = p => { const text = t.p[p.code] || p.code; return typeof text === "function" ? text(p.field ? t[p.field] : "", p.detail) : text; };
 const isReady = order => !order.record && !order.checking && !order.problems.length;
@@ -175,15 +179,18 @@ function drawQueue() {
   $("queue").hidden = !data && busy !== "load";
   if (!data) return $("queue").replaceChildren(el("h1", {}, t.loading), ...[1, 2, 3, 4].map(() => el("div", { class: "ghost row" })));
   const waiting = data.orders.filter(order => !isDone(order)), ready = waiting.filter(isReady), done = data.orders.filter(isDone);
-  const status = order => isDone(order) ? ["good", t.toDone] : order.record ? ["bad", order.record.state === "sending" ? t.toCheck : t.toFinish] : isReady(order) ? ["good", t.toReady] : ["bad", t.toFix];
+  const status = order => isDone(order) ? ["good", t.toDone] : order.record ? ["bad", { sending: t.toCheck, voiding: t.toVoid, voided: t.toVoid }[order.record.state] || t.toFinish] : isReady(order) ? ["good", t.toReady] : ["bad", t.toFix];
   const row = order => { const [kind, text] = status(order), p = order.parcel;
     return el("li", {}, el("button", { type: "button", "aria-current": String(order.id === current), disabled: !!busy, onclick: () => select(order.id) },
       el("b", {}, person(order) || order.name), el("small", { class: kind }, text), el("small", { class: "soft" }, `${p.postcode} ${p.city}`), el("small", { class: "soft" }, order.name))); };
-  const today = data.today.filter(record => !done.some(order => order.id === record.id)), printable = [...done.map(order => order.record), ...today].slice(0, 50);  // Correos makes one file with all of them
+  const rest = data.month.filter(record => !done.some(order => order.id === record.id)), day = Date.now() / 1000 - 86400;
+  const today = rest.filter(record => record.time > day), before = rest.filter(record => record.time <= day);
+  const past = record => el("li", {}, el("span", {}, record.name), el("span", {}, opener(t.open, "/api/label", { id: record.id }, "quiet"), button(t.void, () => confirmVoid(record), "quiet", !!busy)));
+  const printable = [...done.map(order => order.record), ...today].slice(0, 50);  // Correos makes one file with all of them
   $("queue").replaceChildren(el("h1", {}, waiting.length ? t.count(waiting.length) : t.empty),
     el("div", { class: "list" }, el("ul", { class: "orders" }, ...waiting.map(row), ...done.map(row)), data.more ? el("p", { class: "note" }, t.more) : "",
-    today.length ? el("div", { class: "today" }, el("h2", {}, t.today), el("ul", {}, ...today.map(record =>
-      el("li", {}, record.name, opener(t.open, "/api/label", { id: record.id }, "quiet"))))) : ""),
+    today.length ? el("div", { class: "today" }, el("h2", {}, t.today), el("ul", {}, ...today.map(past))) : "",
+    before.length ? el("details", { class: "today", open: older, ontoggle: event => { older = event.target.open; } }, el("summary", {}, t.older(before.length)), el("ul", {}, ...before.map(past))) : ""),
     ready.length > 1 || printable.length > 1 ? el("div", { class: "all" }, ready.length > 1 ? button(t.all(ready.length), () => confirmShip(ready), "main", !!busy) : "",
       printable.length > 1 ? opener(t.openAll(printable.length), "/api/labels", { ids: printable.map(record => record.id) }) : "") : "");
 }
@@ -320,11 +327,13 @@ async function check(order) {
 function confirmShip(orders) {
   if (busy || orders.some(order => !isReady(order))) return;
   const shown = new Map(orders.map(order => [order.id, { ...order.parcel }]));  // ship exactly what the dialog shows
+  const chosen = new Set(orders), many = orders.length > 1;
+  const count = () => { $("dialog-title").textContent = chosen.size > 1 ? t.sureAll(chosen.size) : t.sure; yes.disabled = !chosen.size; };
   const lines = orders.map(order => { const p = order.parcel;
-    return el("li", {}, el("strong", {}, person(order)), el("br"), `${p.street} ${p.number}${p.complement ? ", " + p.complement : ""}, ${p.postcode} ${p.city}`, el("br"), ...(p.phone || p.email ? [[p.phone, p.email].filter(Boolean).join(", "), el("br")] : []), el("span", { class: "soft" }, `${order.name}, ${t[p.service]}, ${p.grams} g${order.estimated ? ` (${t.guess})` : ""}`)); });
-  const dialog = $("dialog");
-  dialog.replaceChildren(el("h2", { id: "dialog-title" }, orders.length > 1 ? t.sureAll(orders.length) : t.sure), el("ul", {}, ...lines), el("p", {}, el("strong", {}, data.demo ? t.fake : t.real)),
-    el("div", { class: "group" }, button(t.cancel, () => dialog.close()), button(t.yes, () => { dialog.close(); shipAll(orders, shown); }, "main")));
+    return el("li", {}, many ? el("label", { class: "tick" }, el("input", { type: "checkbox", checked: true, onchange: event => { event.target.checked ? chosen.add(order) : chosen.delete(order); count(); } }), el("strong", {}, person(order))) : el("div", {}, el("strong", {}, person(order))), `${p.street} ${p.number}${p.complement ? ", " + p.complement : ""}, ${p.postcode} ${p.city}`, el("br"), ...(p.phone || p.email ? [[p.phone, p.email].filter(Boolean).join(", "), el("br")] : []), el("span", { class: "soft" }, `${order.name}, ${t[p.service]}, ${p.grams} g${order.estimated ? ` (${t.guess})` : ""}`)); });
+  const dialog = $("dialog"), yes = button(t.yes, () => { dialog.close(); shipAll([...chosen], shown); }, "main");
+  dialog.replaceChildren(el("h2", { id: "dialog-title" }, many ? t.sureAll(orders.length) : t.sure), el("ul", {}, ...lines), el("p", {}, el("strong", {}, data.demo ? t.fake : t.real)),
+    el("div", { class: "group" }, button(t.cancel, () => dialog.close()), yes));
   dialog.showModal();
 }
 
@@ -347,11 +356,29 @@ function finished(order) {
   const next = data.orders.find(other => !isDone(other));
   const copy = button(t.copy, async () => { await navigator.clipboard.writeText(order.record.code); copy.textContent = t.copied; }, "quiet");
   return el("div", { class: "glass act" }, el("p", { class: "good", role: "status" }, t.done),
-    el("div", { class: "group" }, copy, next ? button(t.next, () => select(next.id), "big") : "", opener(t.print, "/api/label", { id: order.id }, "main big")));
+    el("div", { class: "group" }, button(t.void, () => confirmVoid(order.record), "quiet", !!busy), copy, next ? button(t.next, () => select(next.id), "big") : "", opener(t.print, "/api/label", { id: order.id }, "main big")));
 }
 
-const halfway = order => el("div", { class: "glass act" }, el("p", { class: "bad" }, t[order.record.state], order.moved ? el("strong", {}, ` ${t.moved}`) : ""),
-  el("div", { class: "group" }, order.record.typed ? button(t.notTheirs, () => resolve(order, null), "quiet", !!busy) : "", order.record.state === "labelled" ? opener(t.open, "/api/label", { id: order.id }) : "", button(t.finish, () => shipAll([order]), "main big", !!busy)));
+const halfway = order => ["voiding", "voided"].includes(order.record.state) ? el("div", { class: "glass act" }, el("p", { class: "bad" }, order.record.state === "voided" ? t.halfVoid : t.halfAsk), el("div", { class: "group" }, button(t.finishVoid, () => voidLabel(order.record), "main big", !!busy))) : el("div", { class: "glass act" }, el("p", { class: "bad" }, t[order.record.state], order.moved ? el("strong", {}, ` ${t.moved}`) : ""),
+  el("div", { class: "group" }, order.record.typed ? button(t.notTheirs, () => resolve(order, null), "quiet", !!busy) : button(t.void, () => confirmVoid(order.record), "quiet", !!busy), order.record.state === "labelled" ? opener(t.open, "/api/label", { id: order.id }) : "", button(t.finish, () => shipAll([order]), "main big", !!busy)));
+
+function confirmVoid(record) {
+  const dialog = $("dialog");
+  dialog.replaceChildren(el("h2", { id: "dialog-title" }, t.sureVoid(record.name)), el("p", {}, t.voidText), el("p", {}, el("strong", {}, data.demo ? t.fake : t.voidWarn)),
+    el("div", { class: "group" }, button(t.keep, () => dialog.close()), button(t.yesVoid, () => { dialog.close(); voidLabel(record); }, "main")));
+  dialog.showModal();
+}
+async function voidLabel(record) {
+  busy = "void"; draw(); say();
+  let failure = null;
+  try { await api("/api/void", { id: record.id, attempt: record.attempt }); } catch (problem) { failure = problem; }
+  busy = "";
+  if (failure && !["voiding", "voided"].includes(failure.record?.state)) { draw(); return say(failure); }
+  data.orders = data.orders.filter(order => order.id !== record.id);  // the list brings it back as it is now
+  current = record.id;
+  await load();
+  say(failure || { text: t.voided(record.name), good: true });
+}
 
 async function resolve(order, code) {
   busy = "resolve"; draw(); let failure = null;
@@ -373,7 +400,7 @@ function unknown(order) {
 
 setInterval(sync, 120000);
 addEventListener("focus", sync);
-addEventListener("beforeunload", event => { if (["ship", "resolve"].includes(busy)) event.preventDefault(); });
+addEventListener("beforeunload", event => { if (["ship", "resolve", "void"].includes(busy)) event.preventDefault(); });
 load();
 </script>
 </body>

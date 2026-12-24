@@ -4,115 +4,134 @@
 
 # order-to-label
 
-**From a Shopify order to a Correos label in two clicks.**<br>
-A free desk for small shops in Spain. It catches wrong addresses before you pay, makes the label with your own contract, and adds the tracking code to Shopify.
+**Deja de copiar direcciones de Shopify a Correos.**<br>
+Gratis, para tiendas pequeñas de España. Dos clics y tienes la etiqueta, con tu propio contrato de Correos y el seguimiento ya puesto en Shopify.
 
-[![Tests](https://github.com/martin-rosende/order-to-label/actions/workflows/ci.yml/badge.svg)](https://github.com/martin-rosende/order-to-label/actions/workflows/ci.yml)
-![Python 3.9 or newer](https://img.shields.io/badge/Python-3.9%2B-2563EB)
-![No Python packages](https://img.shields.io/badge/Python_packages-none-15803D)
-[![MIT license](https://img.shields.io/badge/license-MIT-334155)](LICENSE)
+[![Pruebas](https://github.com/martin-rosende/order-to-label/actions/workflows/ci.yml/badge.svg)](https://github.com/martin-rosende/order-to-label/actions/workflows/ci.yml)
+![Python 3.9 o posterior](https://img.shields.io/badge/Python-3.9%2B-2563EB)
+![Sin paquetes de Python](https://img.shields.io/badge/paquetes_de_Python-ninguno-15803D)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-334155)](LICENSE)
 
-![The short intro, then fixing an address and making a label in the demo](docs/demo.gif)
+![La introducción, y después cómo se corrige una dirección y se crea una etiqueta en la demo](docs/demo.gif)
+
+[English](README.en.md)
 
 </div>
 
-## Try it now
+## Por qué lo he hecho
 
-You need Python 3.9 or newer. The demo needs nothing else: no install, no keys.
+Hola, soy Martín, estudio empresa y datos en Madrid. También llevo la tienda online de una marca pequeña de ropa.
+
+Con cada pedido hacía lo mismo: copiar la dirección de Shopify, pegarla en Correos casilla por casilla, crear la etiqueta, copiar el código de seguimiento y volver a pegarlo en Shopify. Es un rollo, y una cifra mal en el código postal puede mandar el paquete a otra ciudad.
+
+Así que aprendí cómo funcionan Shopify y Correos por dentro y monté esto. A mí me ha sido súper útil, y lo comparto gratis porque seguro que no soy el único con este problema.
+
+Sigo aprendiendo. **Si algo falla, no se entiende o echas algo en falta, [dímelo](https://github.com/martin-rosende/order-to-label/issues).** No hace falta saber programar: entra en GitHub, que es gratis, y cuéntame qué hiciste y qué viste. No pongas nunca claves ni datos de clientes. Y si te sirve, también me encantará saberlo.
+
+## Pruébalo en un minuto
+
+En la demo nada es real, así que toca todo lo que quieras. Solo necesitas [Python](https://www.python.org/downloads/) 3.9 o posterior: ni cuenta ni claves. Pulsa el botón verde **Code**, luego **Download ZIP**, y descomprímelo. Abre Terminal en esa carpeta (o Símbolo del sistema en Windows) y escribe:
 
 ```
 python3 order_to_label.py --demo
 ```
 
-The demo has seven made-up orders. One province does not match its postcode, one street has no number, one needs customs papers, and one shipment gets no answer from Correos.
+En Windows, escribe `py` en vez de `python3`. La demo tiene siete pedidos inventados con problemas de verdad: una provincia que no cuadra con el código postal, una calle sin número, una aduana y un envío al que Correos nunca responde.
 
-## What it does
+## Qué hace por ti
 
 | | |
 |---|---|
-| **Finds the mistake before you pay** | The first two digits of a Spanish postcode are the province. If they do not match the order, you see it, and one click fixes the province when the city agrees with the postcode. |
-| **Fills in everything** | It splits the address the way Correos wants it, and estimates the weight if Shopify has none. If you correct a weight, it remembers it for the next order with the same product and quantity. |
-| **Makes one label or all of them** | You see what will be sent before you confirm. All the labels open in one file, ready to print. |
-| **Helps you pack** | It shows the items, the note of the order and the shipping the customer chose. |
-| **Tells the customer** | The tracking code goes to Shopify, and Shopify can send the email. |
+| **Se acabó copiar** | Tus pedidos pagados ya están ahí, con el nombre, la dirección y el peso puestos. |
+| **Ve el error antes de pagar** | Las dos primeras cifras del código postal son la provincia. Si no cuadran con el pedido, te avisa. Si la ciudad coincide con el código, la provincia se arregla con un clic. |
+| **Una etiqueta o todas** | Ves qué se va a enviar y eliges cuáles. Todas se abren en un solo archivo, listo para imprimir. |
+| **Te deja cambiar de idea** | Anula una etiqueta con un botón. Correos anula el envío, Shopify quita el código y el pedido vuelve a la lista. |
+| **Te ayuda a preparar el paquete** | Muestra los artículos, la nota del pedido y el envío que eligió el cliente. |
+| **Avisa al cliente** | El código de seguimiento va a Shopify, y Shopify puede mandar el email. |
 
-It looks for new orders by itself, speaks Spanish and English, and has a dark mode.
+Busca pedidos nuevos solo. Si corriges un peso, lo recuerda para el próximo pedido con el mismo producto y cantidad. Está en español y en inglés, y tiene modo oscuro.
 
-> **Status.** Reading real orders and logging in to Correos work. Making a new real label and adding tracking are written and tested with fake services, but not yet used on a real order.
+> **Estado: nuevo, pero de verdad.** El 24 de diciembre de 2026 creó sus primeras etiquetas reales de Correos, con pedidos de prueba. La etiqueta, el seguimiento en Shopify y el email funcionaron, y después se anularon los envíos. Todavía es joven, así que revisa tus primeras etiquetas.
 
-## It never pays twice by itself
+## Nunca paga dos veces por su cuenta
 
-This is the hard part. If Correos gets the request and the answer is lost, did you pay or not? Each order has one small record on disk. It is written before Correos is asked, and it only moves forward.
+Esta es la parte difícil. Si Correos recibe la petición y la respuesta se pierde, ¿has pagado o no? Cada pedido tiene una pequeña ficha en el disco. Se guarda antes de preguntar a Correos y solo avanza.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> sending: the record is saved, then Correos is asked
-    sending --> created: Correos gives a tracking code
-    created --> labelled: the PDF is saved
-    labelled --> done: Shopify has the code
-    sending --> [*]: Correos rejects the data, or you looked and it is not there
+    state "enviando" as sending
+    state "creado" as created
+    state "etiquetado" as labelled
+    state "hecho" as done
+    [*] --> sending: se guarda la ficha y se pregunta a Correos
+    sending --> created: Correos da un código
+    created --> labelled: se guarda el PDF
+    labelled --> done: Shopify tiene el código
+    sending --> [*]: Correos rechaza los datos, o lo has buscado y no está
 ```
 
-- If the answer is lost, the order is **blocked** until you look in your Correos account.
-- If the program closes in the middle, it continues from the last step and never repeats the payment.
-- If the order or the address changed in Shopify, it stops or tells you.
-- An old browser tab cannot ship an order again.
+- Si la respuesta se pierde, el pedido queda **bloqueado** hasta que mires en tu cuenta de Correos.
+- Si el programa se cierra a medias, sigue desde el último paso y nunca repite el pago.
+- Si el pedido o la dirección cambian en Shopify, se para o te avisa.
+- Una pestaña vieja no puede volver a enviar un pedido.
+- Anular funciona igual: si Correos no responde, la etiqueta queda bloqueada hasta que termines.
 
-To check it, [a simulation](tests/simulate.py) uses the desk at random while answers get lost, the program crashes, the disk fills up and the user double-clicks. In 160,000 actions no order was paid twice and no tracking code was lost. A shorter run of it is part of every push.
+Para comprobarlo, [una simulación](tests/simulate.py) usa la app al azar mientras se pierden respuestas, el programa se cierra, el disco se llena y el usuario hace doble clic. En 160.000 acciones, ningún pedido tuvo dos envíos pagados y no se perdió ningún código. Una versión más corta se ejecuta con cada cambio.
 
-## Your keys and your customers' data
+## Tus claves y los datos de tus clientes
 
-- **There is no server in the middle and no tracking.** The app talks to Shopify, Correos and, the first time, to nodejs.org and npm to download Shopify's official tool.
-- **Your keys stay on your computer**, in `~/.order-to-label/.env`, outside this folder. On Mac and Linux only your user can read them.
-- **Other websites cannot use it.** It answers only on your computer, and the page has a new key each time.
-- **It asks for two permissions:** read orders, and add shipments to them. It cannot change products, prices or customers.
-- **Old labels are deleted** when you open the app, 30 days after the order is finished.
+- **No hay ningún servidor en medio ni nadie que te rastree.** La app habla con Shopify, con Correos y, la primera vez, con nodejs.org y npm para descargar la herramienta oficial de Shopify.
+- **Tus claves se quedan en tu ordenador**, en `~/.order-to-label/.env`, fuera de esta carpeta. En Mac y Linux solo las puede leer tu usuario.
+- **Otras webs no pueden usarla.** Solo responde en tu ordenador, y la página tiene una clave nueva cada vez.
+- **Pide dos permisos:** leer pedidos y añadirles envíos. No puede cambiar productos, precios ni clientes.
+- **Las etiquetas viejas se borran** al abrir la app, 30 días después de terminar el pedido.
 
-More in [SECURITY.md](SECURITY.md).
+Más detalles en [SECURITY.md](SECURITY.md).
 
-## Use it with your shop
+## Úsala con tu tienda
 
-You need a Correos contract with API access and a Shopify shop on any plan.
+Necesitas una tienda Shopify, con cualquier plan, y un contrato de Correos con acceso a su API. Si no sabes si lo tienes, pregunta a Correos.
 
-1. **Open it.** Double-click `Open order-to-label.command` on a Mac, or run `python3 order_to_label.py`.
-2. **Connect your shop.** Type your website and approve access in Shopify. There is no Shopify app to create.
-3. **Paste your Correos keys** and contract numbers. Check the sender, because it goes on the labels.
+1. **Ábrela.** Doble clic en `Abrir order-to-label.command` en Mac o en `Abrir order-to-label.bat` en Windows. En Linux, escribe `python3 order_to_label.py`.
+2. **Conecta tu tienda.** Escribe tu web y aprueba el acceso en Shopify. No tienes que crear ninguna app de Shopify.
+3. **Pega tus claves de Correos** y los números de tu contrato. Revisa el remitente, porque sale en las etiquetas.
 
-You only do this once. After that, your paid orders are there each time you open it.
+Solo se hace una vez. Después, tus pedidos pagados están ahí cada vez que la abres.
 
-## Limits
+## Límites
 
-- Mainland Spain and the Balearic Islands. Orders for the Canary Islands, Ceuta, Melilla and other countries are stopped.
-- One parcel per order, up to 30 kg, and up to 50 labels in one file.
-- Use it on one computer. Two computers do not share their records.
-- It does not check that the street exists, or that the city matches the postcode.
-- The tests also run on Windows, but nobody has used the app there yet.
+- Península y Baleares. Los pedidos a Canarias, Ceuta, Melilla y otros países se bloquean.
+- Un paquete por pedido, hasta 30 kg, y hasta 50 etiquetas en un archivo.
+- Úsala en un solo ordenador. Dos ordenadores no comparten sus fichas.
+- No comprueba que la calle exista ni que la ciudad sea la del código postal.
+- **Windows es una beta.** Las pruebas se ejecutan allí con cada cambio, pero nadie ha usado aún la app a mano. Si la pruebas, cuéntame qué tal.
+- Puedes anular una etiqueta desde la app durante 30 días, y solo si Correos no tiene aún el paquete. Si la acabas de crear, puede que tengas que esperar unos minutos.
 
-## The code
+## El código
 
-Only Python's standard library, plain HTML and JavaScript, and a small Swift window for the Mac. To connect a real shop, the setup downloads Shopify's official tool.
+Solo la biblioteca estándar de Python, HTML y JavaScript sin nada más, y una pequeña ventana en Swift para Mac. Para conectar una tienda real, la configuración descarga la herramienta oficial de Shopify. Los nombres y comentarios del código están en inglés.
 
 | | |
 |---|---|
-| `order_to_label.py` | Starts the program |
-| `app/shipping.py` | Ships one order, step by step, and never twice |
-| `app/address.py` | Splits and checks addresses |
-| `app/shopify.py`, `app/correos.py` | Talk to each service |
-| `app/server.py`, `app/net.py` | The local web server, and safe calls to other servers |
-| `app/desk.py`, `app/setup.py`, `app/demo.py` | The desk, the first setup and the made-up orders |
-| `app/pages/` | The screens |
-| `mac/` | The Mac app |
-| `tests/` | `python3 -m unittest`, with no outside network, and the simulation |
+| `order_to_label.py` | Arranca el programa |
+| `app/shipping.py` | Envía o anula un pedido, paso a paso, sin pagar nunca dos veces |
+| `app/address.py` | Separa y revisa direcciones |
+| `app/shopify.py`, `app/correos.py` | Hablan con cada servicio |
+| `app/server.py`, `app/net.py` | El servidor local y las llamadas seguras a otros servidores |
+| `app/desk.py`, `app/setup.py`, `app/demo.py` | La pantalla principal, la configuración y los pedidos inventados |
+| `app/pages/` | Las pantallas |
+| `mac/` | La app de Mac |
+| `tests/` | `python3 -m unittest`, sin usar internet, y la simulación |
 
 <details>
-<summary><b>Build the Mac app</b></summary>
+<summary><b>Crear la app de Mac</b></summary>
 
-With [uv](https://docs.astral.sh/uv) and Apple's command line tools (`xcode-select --install`), run `./mac/build.sh`. It makes `dist/order-to-label.app` and a zip for the same kind of Mac you build on, with macOS 13 or newer. It needs no Python to run.
+Con [uv](https://docs.astral.sh/uv) y las herramientas de Apple (`xcode-select --install`), ejecuta `./mac/build.sh`. Crea `dist/order-to-label.app` y un zip para el mismo tipo de Mac en el que lo haces, con macOS 13 o posterior. No necesita Python para funcionar.
 
-The app is not signed with an Apple account, so on another Mac you must allow it once in System Settings, Privacy & Security. When you open a label, the app makes a copy for Preview and deletes it when you close the app.
+La app no está firmada con una cuenta de Apple. En otro Mac tendrás que permitirla una vez en Ajustes del Sistema, Privacidad y seguridad. Al abrir una etiqueta, la app hace una copia para Vista Previa y la borra cuando cierras la app.
 
 </details>
 
 ---
 
-Made by [Martin Rosende](https://github.com/martin-rosende), with help from AI (Claude, Codex and Gemini). Not affiliated with Correos or Shopify. MIT license. The Archivo font has [its own license](app/pages/archivo-LICENSE.txt).
+Hecho por [Martín Rosende](https://github.com/martin-rosende), con ayuda de IA: Claude escribió la mayor parte del código, y Codex y Gemini lo revisaron. No tiene relación con Correos ni con Shopify. Licencia MIT. La fuente Archivo tiene [su propia licencia](app/pages/archivo-LICENSE.txt).

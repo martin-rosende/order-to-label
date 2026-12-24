@@ -1,9 +1,9 @@
-"""Ship Shopify orders with your own Correos contract.
+"""Envía pedidos de Shopify con tu propio contrato de Correos.
 
-  python3 order_to_label.py          open the app (the first time, it helps you set it up)
-  python3 order_to_label.py --demo   open it with made-up orders
+  python3 order_to_label.py          abre la app (la primera vez te ayuda a configurarla)
+  python3 order_to_label.py --demo   la abre con pedidos inventados
 
-The Mac app starts it with --window: it prints the address and does not open the browser.
+La app de Mac lo arranca con --window: escribe la dirección y no abre el navegador.
 """
 
 import http.client
@@ -107,17 +107,17 @@ def main():
         # It is open already, so show that page instead of a second copy.
         if link_file.exists() and is_open(link := link_file.read_text()):
             if sys.argv[1:] == ["--demo"]:
-                sys.exit("order-to-label is already open, maybe with real orders. Close it and start the demo again.")
+                sys.exit("order-to-label ya está abierto, quizá con pedidos reales. Ciérralo y abre la demo otra vez.")
             show_page(link)
             sys.exit(3 if window else 0)  # the Mac window must know that this is not its own copy
-        sys.exit(f"Another program is using port {PORT}. Close it and open order-to-label again.")
+        sys.exit(f"Otro programa usa el puerto {PORT}. Ciérralo y abre order-to-label otra vez.")
     if sys.argv[1:] == ["--demo"]:
         app.show_demo()
     link = f"http://127.0.0.1:{PORT}/?key={app.key}"
     with os.fdopen(os.open(link_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
         file.write(link)
     if not window:
-        print(f"order-to-label is open in your browser: {link}\nPress Ctrl+C to close it.", flush=True)
+        print(f"order-to-label está abierto en tu navegador: {link}\nPulsa Ctrl+C para cerrarlo.", flush=True)
     show_page(link)
     try:
         app.server.serve_forever()
