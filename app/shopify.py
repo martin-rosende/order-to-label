@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from net import Stop
+from app.net import Stop
 
 VERSION = "2026-10"
 SCOPES = "read_orders,write_merchant_managed_fulfillment_orders"

@@ -16,13 +16,13 @@ import webbrowser
 from contextlib import contextmanager
 from pathlib import Path
 
-from demo import DemoCorreos, DemoShopify
-from desk import Desk
-from net import NETWORK_ERRORS, Stop
-from server import PORT, open_server, sign
-from setup import HOME, Setup, load_settings, make_desk, use_own_node, wrong_settings
-from shipping import LOCK, Store
-from shopify import find_cli
+from app.demo import DemoCorreos, DemoShopify
+from app.desk import Desk
+from app.net import NETWORK_ERRORS, Stop
+from app.server import PORT, open_server, sign
+from app.setup import HOME, Setup, load_settings, make_desk, use_own_node, wrong_settings
+from app.shipping import LOCK, Store
+from app.shopify import find_cli
 
 
 def is_open(link):
@@ -106,6 +106,8 @@ def main():
     except OSError:
         # It is open already, so show that page instead of a second copy.
         if link_file.exists() and is_open(link := link_file.read_text()):
+            if sys.argv[1:] == ["--demo"]:
+                sys.exit("order-to-label is already open, maybe with real orders. Close it and start the demo again.")
             show_page(link)
             sys.exit(3 if window else 0)  # the Mac window must know that this is not its own copy
         sys.exit(f"Another program is using port {PORT}. Close it and open order-to-label again.")

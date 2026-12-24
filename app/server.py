@@ -9,7 +9,7 @@ from pathlib import Path
 from socketserver import TCPServer
 from urllib.parse import parse_qs, urlsplit
 
-from net import Stop
+from app.net import Stop
 
 # The port is fixed on purpose: a second copy cannot start, so two copies never ship the same order.
 PORT = 8765

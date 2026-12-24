@@ -17,17 +17,15 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
-import correos
 import order_to_label
-import setup
-import shopify
-from address import PROVINCES, clean_parcel, order_problems, parcel_from_order, parcel_problems, split_street
-from demo import DemoCorreos, DemoShopify
-from desk import Desk
-from net import Stop
+from app import correos, setup, shopify
+from app.address import PROVINCES, clean_parcel, order_problems, parcel_from_order, parcel_problems, split_street
+from app.demo import DemoCorreos, DemoShopify
+from app.desk import Desk
+from app.net import Stop
+from app.server import HOSTS, open_server
+from app.shipping import Store, packed, resolve, ship
 from order_to_label import App
-from server import HOSTS, open_server
-from shipping import Store, packed, resolve, ship
 
 SETTINGS = {
     "CORREOS_CLIENT_ID": "c", "CORREOS_CLIENT_SECRET": "d", "CORREOS_PORTAL_CLIENT_ID": "e",
@@ -287,9 +285,12 @@ class ShippingTest(unittest.TestCase):
         self.correos.register.return_value = CODE[:-1] + "2"
         with mock.patch.object(self.shopify, "add_tracking", side_effect=Stop("tracking_failed")):
             self.fails("tracking_failed", "1002")
+        half = self.store.folder / "1003.pdf.tmp"  # a crash while saving leaves this
+        half.write_bytes(b"%PDF")
         self.store.forget_labels()
-        self.assertTrue(self.store.path("1001", "pdf").exists())
+        self.assertTrue(self.store.path("1001", "pdf").exists() and half.exists())
         self.store.forget_labels(days=-1)
+        self.assertFalse(half.exists())
         self.assertFalse(self.store.path("1001", "pdf").exists())
         self.assertEqual(self.store.read("1001")["state"], "done")  # the record stays, so it is never paid again
         self.assertTrue(self.store.path("1002", "pdf").exists())  # not finished yet
@@ -352,7 +353,7 @@ class ServicesTest(unittest.TestCase):
 
     def test_demo_label_is_a_pdf(self):
         client = DemoCorreos()
-        with mock.patch("demo.time.sleep"):
+        with mock.patch("app.demo.time.sleep"):
             code = client.register("1001", parcel_from_order(DemoShopify().order("1001")))
         pdf = client.label(code)
         start = int(pdf.split(b"startxref\n")[1].split()[0])
@@ -452,12 +453,12 @@ class HttpTest(unittest.TestCase):
 
     def test_killed_program(self):
         """Kill the real process while it waits for Correos. The order must stay blocked."""
-        code = ("import sys, time; from pathlib import Path; from unittest import mock; from demo import *;"
-                "from shipping import *; from address import *; s = DemoShopify(); o = s.order('1001'); c = mock.Mock();"
+        code = ("import sys, time; from pathlib import Path; from unittest import mock; from app.demo import *;"
+                "from app.shipping import *; from app.address import *; s = DemoShopify(); o = s.order('1001'); c = mock.Mock();"
                 "c.register = lambda *a: (print('sent', flush=True), time.sleep(60));"
                 "ship('1001', parcel_from_order(o), o['updatedAt'], True, None, s, c, Store(Path(sys.argv[1])))")
         process = subprocess.Popen([sys.executable, "-c", code, str(self.store.folder)], stdout=subprocess.PIPE,
-                                   cwd=Path(__file__).parent)
+                                   cwd=Path(__file__).parents[1])
         self.assertEqual(process.stdout.readline().strip(), b"sent")
         process.kill()
         process.wait()
@@ -598,6 +599,11 @@ class DeskTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as end:
                 order_to_label.main()
             self.assertEqual((end.exception.code, output.getvalue()), (3, link + "\n"))
+            # Somebody who asks for the demo must never get the real orders.
+            with mock.patch.object(sys, "argv", ["x", "--demo"]), mock.patch("webbrowser.open") as browser:
+                with self.assertRaisesRegex(SystemExit, "already open"):
+                    order_to_label.main()
+                browser.assert_not_called()
             # After a crash the old link stays, and another program may be using the port.
             (self.app.home / "link").write_text(f"http://{HOSTS[0]}/?key=old")
             with self.assertRaisesRegex(SystemExit, "Another program"):
