@@ -102,7 +102,8 @@ button:disabled { background: var(--off); color: var(--soft); box-shadow: none; 
 .sheet { padding: 20px; } .sheet h2 { font-size: 15px; font-weight: 650; margin-bottom: 6px; }
 .label + div { margin-top: 18px; } .side > * + * { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .form { padding: 22px 24px 24px; } .form h2 { font-size: 20px; letter-spacing: -.015em; margin-bottom: 4px; }
-.form #problems { margin-bottom: 16px; }
+.form #problems { margin-bottom: 16px; } #problems button { display: block; margin: 10px 0 4px; }
+.from-order { margin-bottom: 18px; } .from-order p { white-space: pre-line; overflow-wrap: anywhere; max-height: 9em; overflow: auto; }
 
 /* The label is paper: always white, always printed in its own typeface, also in dark mode. */
 .label { --ink: #000; --soft: #4B4F55; --bad: #B3131B; --good: #0A6638; --link: #0A5FDB; position: relative; container-type: inline-size; overflow: hidden; border-radius: 6px; background: #FFF; color: #000; font-family: Archivo, system-ui, sans-serif;

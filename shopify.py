@@ -17,7 +17,7 @@ from net import Stop
 VERSION = "2026-10"
 SCOPES = "read_orders,write_merchant_managed_fulfillment_orders"
 ORDER = """
-  id name updatedAt cancelledAt email displayFinancialStatus displayFulfillmentStatus currentTotalWeight
+  id name note updatedAt cancelledAt email displayFinancialStatus displayFulfillmentStatus currentTotalWeight
   lineItems(first: 50) { pageInfo { hasNextPage } nodes { title variantTitle currentQuantity } }
   shippingAddress { firstName lastName company address1 address2 zip city provinceCode countryCodeV2 phone }
   fulfillments(first: 20) { status trackingInfo(first: 10) { number } }
