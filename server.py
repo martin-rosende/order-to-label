@@ -67,15 +67,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = self.headers.get("Content-Length", "")
+        known = length.isdecimal() and int(length) <= 65536
+        # Read it even if we refuse it. Windows drops the answer when something was not read.
+        data = self.rfile.read(int(length)) if known else b""
         if (not self.allowed(self.headers.get("X-Desk-Key", ""))
                 or self.headers.get("Origin") != f"http://{self.headers.get('Host')}"):
             return self.reply_json(403, {"error": "forbidden"})
         app = self.server.app
         action = app.actions.get(self.path) or app.screen.actions.get(self.path)
-        if not action or not length.isdecimal() or int(length) > 65536:
+        if not action or not known:
             return self.reply_json(400, {"error": "bad_request"})
         try:
-            body = json.loads(self.rfile.read(int(length)))
+            body = json.loads(data)
         except ValueError:
             body = None
         if not isinstance(body, dict):
