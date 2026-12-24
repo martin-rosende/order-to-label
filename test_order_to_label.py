@@ -85,27 +85,35 @@ class AddressTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         client, store = DemoShopify(), Store(Path(folder.name))
-        for order in client._orders.values():  # no weights in Shopify, and the same item in two orders
+        for order in client._orders.values():  # no weights in Shopify
             order["currentTotalWeight"] = "0"
-        client._orders["1003"]["lineItems"] = client._orders["1002"]["lineItems"]
-        client._orders["1005"]["lineItems"]["nodes"] += client._orders["1002"]["lineItems"]["nodes"]
-        service = mock.Mock(**{"register.side_effect": [CODE, CODE[:-1] + "2"], "label.return_value": b"%PDF"})
+        two = client._orders["1002"]["lineItems"]
+        client._orders["1003"]["lineItems"] = two
+        client._orders["1004"]["lineItems"] = {**two, "nodes": [{**two["nodes"][0], "currentQuantity": 10}]}
+        client._orders["1005"]["lineItems"] = {**two, "nodes": two["nodes"] + client._orders["1001"]["lineItems"]["nodes"]}
+        client._orders["1007"]["lineItems"] = {**two, "nodes": [{**two["nodes"][0], "sku": "another"}]}
+        service = mock.Mock(**{"register.side_effect": [f"PKTEST{i:013d}" for i in range(9)], "label.return_value": b"%PDF"})
         desk = Desk(client, service, store, False, "shop", 300)
 
         def grams():
-            return {row["id"]: row["parcel"]["grams"] for row in desk.orders({})["orders"]}
+            return [row["parcel"]["grams"] for row in desk.orders({})["orders"] if row["id"] in ("1003", "1004", "1005", "1007")]
 
-        def send(order_id, weight):
+        def send(order_id, weight, weighed):
             row = next(row for row in desk.orders({})["orders"] if row["id"] == order_id)
-            desk.ship({**row, "parcel": {**row["parcel"], "grams": weight}, "attempt": None})
+            desk.ship({**row, "parcel": {**row["parcel"], "grams": weight}, "attempt": None, "weighed": weighed})
 
-        self.assertEqual((grams()["1003"], grams()["1005"]), (600, 1200))
-        send("1001", 300)  # the guess was right, so there is nothing to learn
+        self.assertEqual(grams(), [600, 3000, 900, 600])
+        send("1001", 300, False)  # nobody weighed it, so there is nothing to learn
         self.assertEqual(store.weights(), {})
-        send("1002", 500)
-        self.assertEqual((grams()["1003"], grams()["1005"]), (500, 1100))
+        send("1002", 500, True)
+        # Only the same product in the same quantity. The box also weighs, so ten are not five times two.
+        self.assertEqual(grams(), [500, 3000, 900, 600])
         (store.folder / "weights").write_text("[broken")
-        self.assertEqual(grams()["1003"], 600)
+        self.assertEqual(grams(), [600, 3000, 900, 600])
+        (store.folder / "weights").unlink()
+        (store.folder / "weights").mkdir()
+        send("1003", 500, True)  # it cannot be saved, but the label is fine
+        self.assertEqual(store.read("1003")["state"], "done")
 
     def test_parcel_problems(self):
         good = parcel_from_order(DemoShopify().order("1001"))
