@@ -3,9 +3,9 @@
 import re
 import time
 
-from address import PROVINCES, clean_parcel, content_of, item_name, order_problems, parcel_from_order, parcel_problems
-from net import Stop
-from shipping import LATE, LOCK, address_mark, resolve, ship
+from app.address import PROVINCES, clean_parcel, content_of, item_name, order_problems, parcel_from_order, parcel_problems
+from app.net import Stop
+from app.shipping import LATE, LOCK, address_mark, resolve, ship
 
 
 class Desk:

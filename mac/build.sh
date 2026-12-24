@@ -8,7 +8,7 @@ trap 'rm -rf "$out"' EXIT
 # uv's own Python works on any Mac. One from Homebrew needs Homebrew there too.
 uv run --no-project --managed-python --python 3.12 --with pyinstaller==6.22.3 pyinstaller \
   --noconfirm --clean --log-level WARN --windowed --name order-to-label --icon "$PWD/mac/icon.icns" \
-  --osx-bundle-identifier io.github.martin-rosende.order-to-label --add-data "$PWD/pages:pages" \
+  --osx-bundle-identifier io.github.martin-rosende.order-to-label --add-data "$PWD/app/pages:app/pages" \
   --specpath "$out" --workpath "$out/work" --distpath "$out/dist" order_to_label.py
 app=$out/dist/order-to-label.app
 # The window is a small Swift program. It starts the Python one, which is next to it.

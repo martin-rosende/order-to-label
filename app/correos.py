@@ -4,7 +4,7 @@ import base64
 import json
 import urllib.parse
 
-from net import NETWORK_ERRORS, Stop, post
+from app.net import NETWORK_ERRORS, Stop, post
 
 TOKEN_URL = "https://apioauthcid.correos.es/Api/Authorize/Token"
 API = "https://api1.correos.es/"

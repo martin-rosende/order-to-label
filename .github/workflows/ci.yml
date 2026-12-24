@@ -20,3 +20,4 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest
+      - run: python -m tests.simulate
