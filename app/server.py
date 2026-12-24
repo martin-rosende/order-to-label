@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         if not name:
             return self.reply(404, b"Not found", "text/plain")
         if not self.allowed(parse_qs(url.query).get("key", [""])[0]):
-            return self.reply(403, b"Open order-to-label again to get a new link.", "text/plain")
+            return self.reply(403, "Abre order-to-label otra vez para tener un enlace nuevo.".encode(), "text/plain; charset=utf-8")
         nonce = secrets.token_urlsafe(16)
         page = (PAGES / name).read_text(encoding="utf-8")
         page = page.replace("__NONCE__", nonce).replace("__KEY__", self.server.app.key)

@@ -141,8 +141,8 @@ func menu(_ title: String, _ items: [(String, Selector?, String)]) -> NSMenuItem
     return holder
 }
 let bar = NSMenu()
-bar.addItem(menu("order-to-label", [("Hide order-to-label", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""), ("Quit order-to-label", #selector(NSApplication.terminate(_:)), "q")]))
-bar.addItem(menu("Edit", [("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"), ("-", nil, ""), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")]))
-bar.addItem(menu("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Close", #selector(NSWindow.performClose(_:)), "w"), ("Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")]))
+bar.addItem(menu("order-to-label", [("Ocultar order-to-label", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""), ("Salir de order-to-label", #selector(NSApplication.terminate(_:)), "q")]))
+bar.addItem(menu("Edición", [("Deshacer", Selector(("undo:")), "z"), ("Rehacer", Selector(("redo:")), "Z"), ("-", nil, ""), ("Cortar", #selector(NSText.cut(_:)), "x"), ("Copiar", #selector(NSText.copy(_:)), "c"), ("Pegar", #selector(NSText.paste(_:)), "v"), ("Seleccionar todo", #selector(NSText.selectAll(_:)), "a")]))
+bar.addItem(menu("Ventana", [("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Cerrar", #selector(NSWindow.performClose(_:)), "w"), ("Pantalla completa", #selector(NSWindow.toggleFullScreen(_:)), "f")]))
 app.mainMenu = bar
 app.run()
