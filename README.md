@@ -9,7 +9,7 @@ A free desk for small shops in Spain. It catches wrong addresses before you pay,
 
 [![Tests](https://github.com/martin-rosende/order-to-label/actions/workflows/ci.yml/badge.svg)](https://github.com/martin-rosende/order-to-label/actions/workflows/ci.yml)
 ![Python 3.9 or newer](https://img.shields.io/badge/Python-3.9%2B-2563EB)
-![No dependencies](https://img.shields.io/badge/dependencies-none-15803D)
+![No Python packages](https://img.shields.io/badge/Python_packages-none-15803D)
 [![MIT license](https://img.shields.io/badge/license-MIT-334155)](LICENSE)
 
 ![The short intro, then fixing an address and making a label in the demo](docs/demo.gif)
@@ -66,7 +66,7 @@ To check it, [a simulation](tests/simulate.py) uses the desk at random while ans
 - **Your keys stay on your computer**, in `~/.order-to-label/.env`, outside this folder. On Mac and Linux only your user can read them.
 - **Other websites cannot use it.** It answers only on your computer, and the page has a new key each time.
 - **It asks for two permissions:** read orders, and add shipments to them. It cannot change products, prices or customers.
-- **Labels are deleted** 30 days after the order is finished, the next time you open the app.
+- **Old labels are deleted** when you open the app, 30 days after the order is finished.
 
 More in [SECURITY.md](SECURITY.md).
 
