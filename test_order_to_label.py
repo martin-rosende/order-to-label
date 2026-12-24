@@ -288,7 +288,8 @@ class ShippingTest(unittest.TestCase):
 
     def test_private_files(self):
         self.ship()
-        self.assertEqual(self.store.path("1001", "pdf").stat().st_mode & 0o077, 0)
+        if os.name == "posix":  # Windows has no such permissions
+            self.assertEqual(self.store.path("1001", "pdf").stat().st_mode & 0o077, 0)
         for private in ("Alba", "Papel", "28001", "600000001", "cliente1"):
             self.assertNotIn(private, self.store.path("1001", "json").read_text())
         with self.assertRaises(Stop):
@@ -688,7 +689,8 @@ class SetupTest(unittest.TestCase):
             self.assertNotIn("CORREOS_CLIENTE", other.shop({"shop": "other.myshopify.com"})["values"])
             setup.save_settings(self.home, {**page.settings, **keys})
         self.done.assert_called_once()
-        self.assertEqual((self.home / ".env").stat().st_mode & 0o077, 0)
+        if os.name == "posix":
+            self.assertEqual((self.home / ".env").stat().st_mode & 0o077, 0)
         again = setup.Setup(self.home, self.done).state(None)
         self.assertIn("CORREOS_CLIENT_SECRET", again["saved"])
         self.assertNotIn("CORREOS_CLIENT_SECRET", again["values"])
