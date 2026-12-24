@@ -11,12 +11,12 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-from address import clean_phone, split_street
-from correos import Correos
-from desk import Desk
-from net import NETWORK_ERRORS, Stop, certificates, opener
-from shipping import LOCK, Store
-from shopify import Shopify, find_cli
+from app.address import clean_phone, split_street
+from app.correos import Correos
+from app.desk import Desk
+from app.net import NETWORK_ERRORS, Stop, certificates, opener
+from app.shipping import LOCK, Store
+from app.shopify import Shopify, find_cli
 
 # Outside the project folder, so keys and labels can never end up in git.
 HOME = Path.home() / ".order-to-label"

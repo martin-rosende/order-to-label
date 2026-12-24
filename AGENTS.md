@@ -12,6 +12,6 @@ One issue, one branch, one pull request.
 
 - Run the tests with `python3 -m unittest`. They use no network.
 - Python standard library only, 3.9 or newer.
-- Never create a real Correos label or change a real Shopify order. Use `--demo` or the fakes in `demo.py`.
+- Never create a real Correos label or change a real Shopify order. Use `--demo` or the fakes in `app/demo.py`.
 - Test data is invented. No customer data, keys or `.env` files in git.
 - Do not split a change or add empty commits to raise the contribution count.

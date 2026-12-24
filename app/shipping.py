@@ -16,8 +16,8 @@ import secrets
 import threading
 import time
 
-from address import order_problems, parcel_problems
-from net import Stop
+from app.address import order_problems, parcel_problems
+from app.net import Stop
 
 # Correos may still finish a slow request, so "it is not there" only counts after this many seconds.
 LATE = 600
@@ -99,6 +99,12 @@ class Store:
                     self.path(record["id"], "pdf").unlink(missing_ok=True)
             except OSError:
                 pass  # somebody has it open, so try again next time
+        for path in self.folder.glob("*.pdf.tmp"):  # left by a crash
+            try:
+                if time.time() - path.stat().st_mtime > days * 86400:
+                    path.unlink()
+            except OSError:
+                pass
 
     def weights(self):
         try:
