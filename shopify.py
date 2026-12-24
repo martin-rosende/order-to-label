@@ -35,22 +35,29 @@ TRACKING_PAGE = "https://www.correos.es/es/es/herramientas/localizador/envios/de
 
 
 def find_cli(folder):
-    """Return the path of the Shopify tool: the one on this computer, or the one setup installed."""
-    return shutil.which("shopify") or shutil.which("shopify", path=str(folder / "node_modules" / ".bin"))
+    """Return the path of the Shopify tool that setup installed, or None."""
+    return shutil.which("shopify", path=str(folder / "node_modules" / ".bin"))
 
 
 class Shopify:
     def __init__(self, cli, store):
         self.cli = cli
         self.store = store
+        self.waiting = None
 
     def login(self):
         """Open the browser so the shop owner can approve access. Returns True if they did."""
-        try:
-            return subprocess.run([self.cli, "store", "auth", "--store", self.store, "--scopes", SCOPES],
-                                  timeout=600).returncode == 0
-        except subprocess.TimeoutExpired:
-            return False
+        with subprocess.Popen([self.cli, "store", "auth", "--store", self.store, "--scopes", SCOPES]) as self.waiting:
+            try:
+                return self.waiting.wait(timeout=600) == 0
+            except subprocess.TimeoutExpired:
+                self.waiting.kill()
+                return False
+
+    def cancel_login(self):
+        """Stop waiting, for example if the shop owner closed the Shopify window."""
+        if self.waiting:
+            self.waiting.terminate()
 
     def shop(self):
         return self.ask(SHOP)["shop"]

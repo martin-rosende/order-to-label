@@ -12,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 
 from address import order_problems, parcel_problems
@@ -19,6 +20,8 @@ from net import Stop
 
 # Correos may still finish a slow request, so "it is not there" only counts after this many seconds.
 LATE = 600
+# One thing at a time in the whole program: shipping, setting up, changing the screen, closing.
+LOCK = threading.Lock()
 
 
 class Store:
@@ -93,9 +96,15 @@ def valid_code(code):
     return isinstance(code, str) and re.fullmatch(r"[A-Z0-9]{10,30}", code) is not None
 
 
-def ship(order_id, parcel, updated_at, notify, shopify, correos, store):
-    """Do every step this order still needs. Safe to call again after a failure."""
+def ship(order_id, parcel, updated_at, notify, attempt, shopify, correos, store):
+    """Do every step this order still needs. Safe to call again after a failure.
+
+    attempt is the one the page knows about, or None for a new shipment. An old browser tab
+    would show another address, or start a shipment when the user only wanted to finish one.
+    """
     record = store.read(order_id)
+    if (record and record["attempt"]) != attempt:
+        raise Stop("busy")
     if record is None:
         record = register(order_id, parcel, updated_at, notify, shopify, correos, store)
     if record["state"] == "sending":
@@ -118,13 +127,13 @@ def packed(order):
 
 
 def register(order_id, parcel, updated_at, notify, shopify, correos, store):
+    correos.login()  # first, because it is slow and the next check must be fresh
     # The page may be old. Somebody else may have shipped, changed or cancelled the order.
     order = shopify.order(order_id)
     if order["updatedAt"] != updated_at:
         raise Stop("order_changed")
     if order_problems(order) or parcel_problems(parcel):
         raise Stop("has_problems")
-    correos.login()
     record = {"id": order_id, "name": order["name"], "state": "sending", "code": None,
               "target": packed(order),
               "notify": notify, "time": int(time.time()), "attempt": secrets.token_hex(8)}
@@ -151,9 +160,13 @@ def register(order_id, parcel, updated_at, notify, shopify, correos, store):
 def resolve(order_id, code, attempt, correos, store, wait=LATE):
     """The user looked in Correos and tells us if the shipment exists.
 
-    attempt stops an old browser tab from answering for a newer try.
+    attempt stops an old browser tab from answering for a newer try. It changes with every answer.
     """
     record = store.read(order_id)
+    if record and record["state"] == "labelled" and record.get("typed") and record["attempt"] == attempt and code is None:
+        # The label was for another customer. Go back to not knowing, which keeps the order blocked.
+        store.update(record, state="sending", code=None, typed=False, attempt=secrets.token_hex(8))
+        return record
     if not record or record["state"] != "sending" or record["attempt"] != attempt:
         raise Stop("busy")
     if code is None:
@@ -165,5 +178,5 @@ def resolve(order_id, code, attempt, correos, store, wait=LATE):
         raise Stop("bad_code")
     # Getting the label proves that the code exists. A wrong code changes nothing.
     store.save(order_id, "pdf", correos.label(code))
-    store.update(record, state="labelled", code=code)
+    store.update(record, state="labelled", code=code, typed=True, attempt=secrets.token_hex(8))
     return record

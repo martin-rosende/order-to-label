@@ -1,8 +1,12 @@
 import base64
+import hashlib
 import http.client
+import io
 import json
+import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import unittest
@@ -15,8 +19,9 @@ import setup
 import shopify
 from address import PROVINCES, order_problems, parcel_from_order, parcel_problems, split_street
 from demo import DemoCorreos, DemoShopify
-from desk import HOSTS, Desk, open_server
 from net import Stop
+from order_to_label import App
+from server import HOSTS, open_server
 from shipping import Store, packed, resolve, ship
 
 SETTINGS = {
@@ -26,6 +31,7 @@ SETTINGS = {
     "SENDER_NUMBER": "1", "SENDER_CITY": "Madrid", "SENDER_POSTCODE": "28001",
     "SENDER_PHONE": "600000000", "SENDER_EMAIL": "shop@example.com",
 }
+real = subprocess.Popen
 CODE = "PKTEST0000000000001"
 
 
@@ -107,7 +113,10 @@ class ShippingTest(unittest.TestCase):
     def ship(self, order_id="1001", **changes):
         order = self.shopify.order(order_id)
         return ship(order_id, {**parcel_from_order(order, 300), **changes}, order["updatedAt"], True,
-                    self.shopify, self.correos, self.store)
+                    self.attempt(order_id), self.shopify, self.correos, self.store)
+
+    def attempt(self, order_id):
+        return (self.store.read(order_id) or {}).get("attempt")
 
     def fails(self, code, *args, **changes):
         with self.assertRaises(Stop) as caught:
@@ -153,7 +162,7 @@ class ShippingTest(unittest.TestCase):
         self.fails("has_problems", street="")
         self.fails("has_problems", "1006")
         with self.assertRaises(Stop):
-            ship("1001", {}, "an older version", True, self.shopify, self.correos, self.store)
+            ship("1001", {}, "an older version", True, None, self.shopify, self.correos, self.store)
         self.correos.register.assert_not_called()
 
     def test_resolve(self):
@@ -170,7 +179,28 @@ class ShippingTest(unittest.TestCase):
         self.assertRaises(Stop, resolve, "1001", "PKTEST0000000000003", now, self.correos, self.store)
         self.assertEqual(self.store.read("1001")["state"], "sending")
         self.assertEqual(resolve("1001", "PKTEST0000000000002", now, self.correos, self.store)["state"], "labelled")
+        # The wrong label can be undone, but the order stays blocked.
+        self.correos.label.side_effect = None
+        typed = self.attempt("1001")
+        self.assertRaises(Stop, resolve, "1001", None, now, self.correos, self.store)
+        self.assertEqual(resolve("1001", None, typed, self.correos, self.store, wait=0)["state"], "sending")
+        # The same click in a second tab must not unlock the order.
+        self.assertRaises(Stop, resolve, "1001", None, typed, self.correos, self.store, wait=0)
+        self.fails("no_answer")
+        resolve("1001", "PKTEST0000000000002", self.attempt("1001"), self.correos, self.store)
         self.assertEqual(self.ship()["code"], "PKTEST0000000000002")
+        self.assertRaises(Stop, resolve, "1001", None, self.attempt("1001"), self.correos, self.store)
+
+    def test_old_tab(self):
+        order = self.shopify.order("1001")
+        call = [parcel_from_order(order), order["updatedAt"], True]
+        for attempt, exists in (("old", False), (None, True), ("old", True)):
+            with self.subTest(attempt=attempt, exists=exists), self.assertRaises(Stop) as caught:
+                if exists and not self.store.read("1001"):
+                    self.ship()
+                ship("1001", *call, attempt, self.shopify, self.correos, self.store)
+            self.assertEqual(caught.exception.code, "busy")
+        self.correos.register.assert_called_once()
 
     def test_damaged_record_blocks(self):
         self.store.path("1001", "json").write_text("")
@@ -283,7 +313,8 @@ class HttpTest(unittest.TestCase):
     def ship(self):
         order = self.shopify.order("1001")
         try:
-            return ship("1001", parcel_from_order(order), order["updatedAt"], True, self.shopify,
+            return ship("1001", parcel_from_order(order), order["updatedAt"], True,
+                        (self.store.read("1001") or {}).get("attempt"), self.shopify,
                         correos.Correos(SETTINGS), self.store)["state"]
         except Stop as stop:
             return stop.code
@@ -329,7 +360,7 @@ class HttpTest(unittest.TestCase):
         code = ("import sys, time; from pathlib import Path; from unittest import mock; from demo import *;"
                 "from shipping import *; from address import *; s = DemoShopify(); o = s.order('1001'); c = mock.Mock();"
                 "c.register = lambda *a: (print('sent', flush=True), time.sleep(60));"
-                "ship('1001', parcel_from_order(o), o['updatedAt'], True, s, c, Store(Path(sys.argv[1])))")
+                "ship('1001', parcel_from_order(o), o['updatedAt'], True, None, s, c, Store(Path(sys.argv[1])))")
         process = subprocess.Popen([sys.executable, "-c", code, str(self.store.folder)], stdout=subprocess.PIPE,
                                    cwd=Path(__file__).parent)
         self.assertEqual(process.stdout.readline().strip(), b"sent")
@@ -344,43 +375,87 @@ class DeskTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.desk = Desk(DemoShopify(), DemoCorreos(), Store(Path(folder.name) / "s"), True, "demo")
-        self.server = open_server(self.desk)
+        self.app = App(Path(folder.name))
+        self.addCleanup(self.app.demo_folder.cleanup)
+        self.app.show_demo()
+        self.desk = self.app.screen
+        self.server = self.app.server = open_server(self.app)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
-        self.good = {"Host": HOSTS[0], "Origin": f"http://{HOSTS[0]}", "X-Desk-Key": self.desk.key}
+        self.good = {"Host": HOSTS[0], "Origin": f"http://{HOSTS[0]}", "X-Desk-Key": self.app.key}
 
     def ask(self, method, path, headers, body=None):
         connection = http.client.HTTPConnection(HOSTS[0], timeout=5)
         try:
-            connection.request(method, path, body and json.dumps(body), headers)
+            connection.request(method, path, None if body is None else json.dumps(body), headers)
             answer = connection.getresponse()
             return answer.status, answer.read()
         finally:
             connection.close()
 
     def test_only_its_own_page_can_ask(self):
-        self.assertEqual(self.ask("GET", "/api/orders", self.good)[0], 200)
+        self.assertEqual(self.ask("POST", "/api/orders", self.good, {})[0], 200)
         self.assertEqual(self.ask("POST", "/api/check", self.good, {"id": "1001"})[0], 200)
         for change in ({"Host": "evil.example"}, {"Origin": "http://evil.example"}, {"X-Desk-Key": "wrong"}):
             with self.subTest(change):
                 self.assertEqual(self.ask("POST", "/api/ship", {**self.good, **change}, {"id": "1001"})[0], 403)
         self.assertEqual(self.ask("GET", "/", {"Host": HOSTS[0]})[0], 403)
-        self.assertEqual(self.ask("GET", f"/?key={self.desk.key}", {"Host": "evil.example"})[0], 403)
-        self.assertEqual(self.ask("GET", "/api/label/..%2f..%2fetc", self.good)[0], 404)
+        self.assertEqual(self.ask("GET", f"/?key={self.app.key}", {"Host": "evil.example"})[0], 403)
+        self.assertEqual(self.ask("GET", "/../server.py", self.good)[0], 404)
+        self.assertEqual(self.ask("GET", "/style.css", {"Host": HOSTS[0]})[0], 200)
+        self.assertEqual(self.ask("GET", "/style.css", {"Host": "evil.example"})[0], 404)
 
     def test_ship_from_the_page(self):
-        order = json.loads(self.ask("GET", "/api/orders", self.good)[1])["orders"][0]
+        order = json.loads(self.ask("POST", "/api/orders", self.good, {})[1])["orders"][0]
         status, body = self.ask("POST", "/api/ship", self.good, {
             "id": order["id"], "updatedAt": order["updatedAt"], "parcel": order["parcel"], "notify": True})
         self.assertEqual((status, json.loads(body)["record"]["state"]), (200, "done"))
-        self.assertTrue(self.ask("GET", "/api/label/1001", self.good)[1].startswith(b"%PDF"))
-        after = json.loads(self.ask("GET", "/api/orders", self.good)[1])
+        self.assertTrue(self.ask("POST", "/api/label", self.good, {"id": "1001"})[1].startswith(b"%PDF"))
+        for path, body in (("/api/label", {"id": "1002"}), ("/api/label", {"id": "../x"}), ("/api/labels", {}), ("/api/labels", {"ids": ["1002"]}), ("/api/labels", {"ids": ["1001"] * 51})):
+            self.assertEqual(self.ask("POST", path, self.good, body)[0], 409)
+        after = json.loads(self.ask("POST", "/api/orders", self.good, {})[1])
         self.assertEqual((len(after["orders"]), after["today"][0]["name"]), (6, "#1001"))
 
+    def test_several_labels_in_one_file(self):
+        for order in json.loads(self.ask("POST", "/api/orders", self.good, {})[1])["orders"][:3]:
+            self.ask("POST", "/api/ship", self.good, {key: order[key] for key in ("id", "updatedAt", "parcel")})
+        pdf = self.ask("POST", "/api/labels", self.good, {"ids": ["1001", "1003"]})[1]
+        self.assertIn(b"/Count 2 ", pdf)
+
+    def test_change_screen_and_quit(self):
+        self.assertEqual(self.ask("POST", "/api/setup-screen", self.good, {})[0], 200)
+        self.assertEqual(self.ask("POST", "/api/ship", self.good, {"id": "1001"})[0], 400)
+        self.assertIn(b'id="shop-form"', self.ask("GET", f"/?key={self.app.key}", self.good)[1])
+        self.ask("POST", "/api/demo-screen", self.good, {})
+        self.assertEqual(self.ask("POST", "/api/orders", self.good, {})[0], 200)
+        self.ask("POST", "/api/orders-screen", self.good, {})
+        self.assertFalse(json.loads(self.ask("POST", "/api/state", self.good, {})[1])["connected"])
+        with mock.patch.object(self.server, "shutdown") as stop:
+            self.assertEqual(self.ask("POST", "/api/quit", {**self.good, "X-Desk-Key": "x"}, {})[0], 403)
+            stop.assert_not_called()
+            self.assertEqual(self.ask("POST", "/api/quit", self.good, {})[0], 200)
+            stop.assert_called_once()
+
+    def test_quit_waits_for_a_shipment(self):
+        order = json.loads(self.ask("POST", "/api/orders", self.good, {})[1])["orders"][0]
+        body = {key: order[key] for key in ("id", "updatedAt", "parcel")}
+        started, register = threading.Event(), self.desk.correos.register
+
+        def slow(*args):
+            started.set()
+            return register(*args)
+
+        with mock.patch.object(self.desk.correos, "register", side_effect=slow), mock.patch.object(self.server, "shutdown"):
+            click = threading.Thread(target=self.ask, args=("POST", "/api/ship", self.good, body))
+            click.start()
+            started.wait(5)
+            self.ask("POST", "/api/quit", self.good, {})
+            self.assertEqual(self.desk.store.read("1001")["state"], "done")
+            click.join()
+
     def test_ten_clicks_make_one_shipment(self):
-        order = json.loads(self.ask("GET", "/api/orders", self.good)[1])["orders"][0]
+        order = json.loads(self.ask("POST", "/api/orders", self.good, {})[1])["orders"][0]
         body = {"id": order["id"], "updatedAt": order["updatedAt"], "parcel": order["parcel"], "notify": True}
         with mock.patch.object(self.desk.correos, "register", wraps=self.desk.correos.register) as register:
             clicks = [threading.Thread(target=self.ask, args=("POST", "/api/ship", self.good, body)) for _ in range(10)]
@@ -391,19 +466,19 @@ class DeskTest(unittest.TestCase):
         register.assert_called_once()
 
     def test_bad_requests(self):
-        for body in ([], "x"):
-            self.assertEqual(self.ask("POST", "/api/ship", self.good, body or [1])[0], 400)
+        for body in ([], "x", 3, None):
+            self.assertEqual(self.ask("POST", "/api/ship", self.good, body)[0], 400)
         self.assertEqual(self.ask("POST", "/api/nothing", self.good, {"a": 1})[0], 400)
         self.assertEqual(self.ask("GET", "/nothing", self.good)[0], 404)
         self.assertEqual(self.ask("POST", "/api/ship", self.good, {"id": "../../x", "parcel": 3})[0], 409)
-        page = self.ask("GET", f"/?key={self.desk.key}", {"Host": HOSTS[0]})
+        page = self.ask("GET", f"/?key={self.app.key}", {"Host": HOSTS[0]})
         self.assertEqual(page[0], 200)
         self.assertNotIn(b"__KEY__", page[1])
 
     def test_one_unreadable_order_does_not_hide_the_rest(self):
         self.desk.store.path("99", "json").write_text("")
         with mock.patch.object(self.desk.shopify, "order", side_effect=Stop("shopify_failed")):
-            rows = json.loads(self.ask("GET", "/api/orders", self.good)[1])["orders"]
+            rows = json.loads(self.ask("POST", "/api/orders", self.good, {})[1])["orders"]
         self.assertEqual((len(rows), rows[0]["record"]["state"]), (8, "sending"))
 
     def test_resolve_needs_an_explicit_answer(self):
@@ -411,7 +486,7 @@ class DeskTest(unittest.TestCase):
 
     def test_a_second_copy_cannot_start(self):
         with self.assertRaises(OSError):
-            open_server(self.desk)
+            open_server(self.app)
 
 
 class SetupTest(unittest.TestCase):
@@ -433,6 +508,38 @@ class SetupTest(unittest.TestCase):
             for text in ("www.example.es", "", "my shop", "a@b.es", "admin.shopify.com/store/a%2Db/orders"):
                 self.assertRaises(Stop, setup.find_shop, text)
 
+    def test_install_node(self):
+        name = f"node-{setup.NODE}-linux-x64"
+        packed_file = io.BytesIO()
+        with tarfile.open(fileobj=packed_file, mode="w:gz") as archive:
+            archive.addfile(tarfile.TarInfo(f"{name}/bin/node"), io.BytesIO())
+        data = packed_file.getvalue()
+        self.home.mkdir()
+        good = {"linux-x64": hashlib.sha256(data).hexdigest()}
+        with mock.patch.object(setup.sys, "platform", "linux"), mock.patch.object(setup.platform, "machine", return_value="x86_64"), \
+                mock.patch.dict(os.environ), mock.patch.object(setup.opener, "open", side_effect=lambda *a, **k: io.BytesIO(data)):
+            self.assertRaises(Stop, setup.install_node, self.home)  # not the file we expect
+            self.assertFalse((self.home / "node").exists())
+            with mock.patch.object(setup, "NODE_FILES", good):
+                setup.install_node(self.home)
+            self.assertTrue((self.home / "node" / "bin" / "node").exists())
+            self.assertTrue(os.environ["PATH"].startswith(str(self.home / "node")))
+            with mock.patch.object(setup.platform, "machine", return_value="sparc"):
+                self.assertRaises(Stop, setup.install_node, self.home)
+
+    def test_cancel_a_login(self):
+        client = shopify.Shopify(sys.executable, "x")
+        client.cancel_login()
+        with mock.patch.object(shopify.subprocess, "Popen", side_effect=lambda _: real([sys.executable, "-c", "import time; time.sleep(60)"])) as start:
+            waiting = threading.Thread(target=lambda: self.done(client.login()))
+            waiting.start()
+            while not client.waiting:
+                pass
+            client.cancel_login()
+            waiting.join(5)
+        start.assert_called_once()
+        self.done.assert_called_once_with(False)
+
     def test_two_steps(self):
         page = setup.Setup(self.home, self.done)
         client = mock.Mock()
@@ -444,10 +551,13 @@ class SetupTest(unittest.TestCase):
             self.assertRaises(Stop, page.shop, {"shop": "my-shop.myshopify.com"})
             state = page.shop({"shop": "my-shop.myshopify.com"})
             self.assertEqual((state["values"]["SENDER_STREET"], state["values"]["SENDER_PHONE"]), ("Calle Inventada", "600000000"))
-            self.assertIn("CORREOS_CLIENT_SECRET", page.save({"ITEM_GRAMS": "300"})["wrong"])
+            self.assertIn("CORREOS_CLIENT_SECRET", page.save({"ITEM_GRAMS": "300", "SHOPIFY_STORE": "my-shop.myshopify.com"})["wrong"])
             self.done.assert_not_called()
             keys = {name: value for name, value in SETTINGS.items() if name.startswith("CORREOS")}
-            keys["ITEM_GRAMS"] = "300"
+            keys.update(ITEM_GRAMS="300", SHOPIFY_STORE="other.myshopify.com")
+            self.assertRaises(Stop, page.save, keys)  # a tab that still shows another shop
+            login.assert_not_called()
+            keys["SHOPIFY_STORE"] = "my-shop.myshopify.com"
             login.side_effect = Stop("login_failed")
             self.assertRaises(Stop, page.save, keys)
             self.done.assert_not_called()

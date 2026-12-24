@@ -76,12 +76,13 @@ class Correos:
             raise Stop("rejected", json.dumps(body, ensure_ascii=False)[:600])
         return body["shipments"][0]["packages"][0]["packageCode"]
 
-    def label(self, code):
+    def label(self, *codes):
+        """Return one PDF with a label for each code."""
         self.login()
         try:
             status, body = self.call("support/labels/api/v1/labels/print", {
                 "documentationType": 1, "print": {
-                    "shipments": [code], "labelFormat": 2, "labelPrintMode": 2,
+                    "shipments": list(codes), "labelFormat": 2, "labelPrintMode": 2,
                     "preregisterInd": 1, "labelOrderType": 4}})
             pdf = base64.b64decode(body["pdf"])
         except NETWORK_ERRORS as error:
