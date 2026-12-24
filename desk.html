@@ -58,7 +58,6 @@ main { display:grid; grid-template-columns:330px minmax(0,1fr); gap:32px; max-wi
 .fields label { display:flex; flex-direction:column; font-size:14px; color:var(--soft); grid-column:span 6; }
 .fields .w8 { grid-column:span 8; } .fields .w4 { grid-column:span 4; } .fields .w12 { grid-column:span 12; }
 .fields input,.fields select,textarea,#code { width:100%; min-height:44px; padding:8px 10px; background:var(--paper); border:1px solid #747D86; font-size:17px; color:var(--ink); }
-.fields select { appearance:none; padding-right:34px; background:var(--paper) linear-gradient(45deg,transparent 50%,var(--ink) 50% 62%,transparent 62%) no-repeat right 12px center/12px 12px; }
 .fields [aria-invalid=true] { border:2px solid var(--bad); background:#FFF4F3; }
 .below { display:grid; grid-template-columns:1fr 1fr; border-top:3px solid var(--ink); }
 .below > div { padding:18px 24px; } .below > div + div { border-left:3px solid var(--ink); }
