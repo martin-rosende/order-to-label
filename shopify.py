@@ -1,18 +1,26 @@
-"""The three things this tool asks Shopify: list orders, read one, add tracking."""
+"""List orders, read one, add tracking.
+
+This goes through Shopify's own command line tool. The shop owner logs in once in the
+browser, so there is no app to create and no Shopify key to store here. It also reads
+addresses on the Basic plan, where Shopify hides them from the shop's own apps.
+"""
 
 import json
-import time
-import urllib.parse
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 
-from net import NETWORK_ERRORS, Stop, post
+from net import Stop
 
 VERSION = "2026-10"
-SCOPES = ("read_orders", "write_merchant_managed_fulfillment_orders")
+SCOPES = "read_orders,write_merchant_managed_fulfillment_orders"
 ORDER = """
   id name updatedAt cancelledAt email displayFinancialStatus displayFulfillmentStatus currentTotalWeight
   lineItems(first: 50) { nodes { title variantTitle currentQuantity } }
   shippingAddress { firstName lastName company address1 address2 zip city provinceCode countryCodeV2 phone }
-  fulfillments(first: 20) { trackingInfo(first: 10) { number } }
+  fulfillments(first: 20) { status trackingInfo(first: 10) { number } }
   fulfillmentOrders(first: 10) { nodes { id status deliveryMethod { methodType } } }
 """
 LIST = """query { orders(first: 50, sortKey: CREATED_AT,
@@ -24,70 +32,63 @@ FULFILL = """mutation($fulfillment: FulfillmentInput!) { fulfillmentCreate(fulfi
 TRACKING_PAGE = "https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number="
 
 
+def find_cli(folder):
+    """Return the path of the Shopify tool: the one on this computer, or the one setup installed."""
+    return shutil.which("shopify") or shutil.which("shopify", path=str(folder / "node_modules" / ".bin"))
+
+
 class Shopify:
-    def __init__(self, settings):
-        self.settings = settings
-        self.url = f"https://{settings['SHOPIFY_STORE']}/admin"
-        self.token = None
-        self.expires = 0
+    def __init__(self, cli, store):
+        self.cli = cli
+        self.store = store
 
     def login(self):
-        """Get a token that lasts 24 hours. Returns the permissions the shop granted."""
-        data = urllib.parse.urlencode({
-            "grant_type": "client_credentials",
-            "client_id": self.settings["SHOPIFY_CLIENT_ID"],
-            "client_secret": self.settings["SHOPIFY_CLIENT_SECRET"],
-        }).encode()
-        status, body = post(f"{self.url}/oauth/access_token", data,
-                            {"Content-Type": "application/x-www-form-urlencoded"})
-        if status != 200 or not isinstance(body, dict) or "access_token" not in body:
-            raise Stop("login_failed", f"Shopify {status}")
-        self.token = body["access_token"]
-        self.expires = time.time() + body["expires_in"] - 300
-        return body["scope"].split(",")
+        """Open the browser so the shop owner can approve access. Returns True if they did."""
+        return subprocess.run([self.cli, "store", "auth", "--store", self.store, "--scopes", SCOPES]).returncode == 0
 
     def ask(self, query, variables=None):
-        """Return (data, hidden). hidden is true when Shopify blanked customer fields."""
         try:
-            if time.time() > self.expires:
-                self.login()
-            status, body = post(f"{self.url}/api/{VERSION}/graphql.json",
-                                json.dumps({"query": query, "variables": variables or {}}).encode(),
-                                {"Content-Type": "application/json", "X-Shopify-Access-Token": self.token})
-        except NETWORK_ERRORS as error:
+            # Files, because Windows breaks quotes and line ends in command arguments.
+            with tempfile.TemporaryDirectory() as folder:
+                query_file, variable_file = Path(folder) / "query.graphql", Path(folder) / "variables.json"
+                query_file.write_text(query, encoding="utf-8")
+                variable_file.write_text(json.dumps(variables or {}), encoding="utf-8")
+                command = [self.cli, "store", "execute", "--store", self.store, "--version", VERSION,
+                           "--query-file", str(query_file), "--variable-file", str(variable_file),
+                           "--json", "--no-input", "--no-color"]
+                if query.startswith("mutation"):
+                    command.append("--allow-mutations")
+                result = subprocess.run(command, capture_output=True, timeout=90, encoding="utf-8",
+                                        env={**os.environ, "SHOPIFY_CLI_NO_ANALYTICS": "1"})
+            if result.returncode == 0:
+                answer = json.loads(result.stdout)
+                if answer.get("errors") or not answer["data"]:
+                    raise Stop("shopify_failed", str(answer.get("errors"))[:300])
+                return answer["data"]
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
             raise Stop("shopify_failed", type(error).__name__)
-        body = body if isinstance(body, dict) else {}
-        errors = body.get("errors") or []
-        messages = [str(e.get("message") if isinstance(e, dict) else e)
-                    for e in (errors if isinstance(errors, list) else [errors])]
-        # On the Basic plan Shopify returns the order but blanks the customer's details.
-        blocked = [m for m in messages if "not approved" in m.lower()]
-        if status != 200 or not body.get("data") or len(blocked) != len(messages):
-            raise Stop("shopify_failed", "; ".join(messages)[:300] or f"HTTP {status}")
-        return body["data"], bool(blocked)
+        if "store auth" in result.stderr or "ACCESS_DENIED" in result.stderr:
+            raise Stop("shopify_login")
+        found = [line for line in result.stderr.splitlines() if line.startswith('{"error"')]
+        raise Stop("shopify_failed", found[-1][:300] if found else "")
 
     def orders(self):
-        data, hidden = self.ask(LIST)
-        if not data["orders"]:
-            raise Stop("shopify_failed", "This app cannot read orders")
-        orders = data["orders"]["nodes"]
-        for order in orders:
-            order["addressHidden"] = hidden
-        return orders, data["orders"]["pageInfo"]["hasNextPage"]
+        orders = self.ask(LIST)["orders"]
+        return orders["nodes"], orders["pageInfo"]["hasNextPage"]
 
     def order(self, order_id):
-        data, hidden = self.ask(ONE, {"id": f"gid://shopify/Order/{order_id}"})
-        if not data["order"]:
+        order = self.ask(ONE, {"id": f"gid://shopify/Order/{order_id}"})["order"]
+        if not order:
             raise Stop("shopify_failed", "Order not found")
-        return {**data["order"], "addressHidden": hidden}
+        return order
 
     def add_tracking(self, order, target, code, notify):
         # A lost answer may hide a success, so look before adding it again.
-        if any(t["number"] == code for f in order["fulfillments"] for t in f["trackingInfo"]):
+        if any(t["number"] == code for f in order["fulfillments"] if f["status"] != "CANCELLED" for t in f["trackingInfo"]):
             return
         if not any(f["id"] == target and f["status"] == "OPEN" for f in order["fulfillmentOrders"]["nodes"]):
             raise Stop("tracking_failed", "Shopify closed this shipment. Add the code by hand")
-        data, _ = self.ask(FULFILL, {"fulfillment": {
+        data = self.ask(FULFILL, {"fulfillment": {
             "lineItemsByFulfillmentOrder": [{"fulfillmentOrderId": target}],
             "notifyCustomer": notify,
             "trackingInfo": {"company": "Correos", "number": code, "url": TRACKING_PAGE + code},

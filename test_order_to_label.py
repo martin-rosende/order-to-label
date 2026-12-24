@@ -1,5 +1,6 @@
 import http.client
 import json
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -8,14 +9,13 @@ from unittest import mock
 
 import correos
 import shopify
-from address import PROVINCES, order_problems, parcel_from_order, parcel_from_text, parcel_problems, split_street
+from address import PROVINCES, order_problems, parcel_from_order, parcel_problems, split_street
 from demo import DemoCorreos, DemoShopify
 from desk import HOSTS, Desk, open_server
 from net import Stop
 from shipping import Store, resolve, ship
 
 SETTINGS = {
-    "SHOPIFY_STORE": "example.myshopify.com", "SHOPIFY_CLIENT_ID": "a", "SHOPIFY_CLIENT_SECRET": "b",
     "CORREOS_CLIENT_ID": "c", "CORREOS_CLIENT_SECRET": "d", "CORREOS_PORTAL_CLIENT_ID": "e",
     "CORREOS_PORTAL_CLIENT_SECRET": "f", "CORREOS_CLIENTE": "1", "CORREOS_CONTRATO": "2",
     "CORREOS_ETIQUETADOR": "TEST", "SENDER_NAME": "Shop", "SENDER_STREET": "Calle Inventada",
@@ -49,20 +49,17 @@ class AddressTest(unittest.TestCase):
             with self.subTest(line1):
                 self.assertEqual(split_street(line1, line2), expected)
 
-    def test_paste(self):
-        found = parcel_from_text("Ana Ejemplo Ruiz\nTaller Inventado SL\nCalle Mayor 12\n2 B\n"
-                                 "28001 Madrid\nMadrid\nEspaña\n+34 600 000 001\nana@example.com")
-        self.assertEqual(found, {
-            "name": "Ana", "lastName": "Ejemplo Ruiz", "street": "Calle Mayor", "number": "12",
-            "complement": "2 B, Taller Inventado SL", "postcode": "28001", "city": "Madrid",
-            "province": "M", "phone": "+34 600 000 001", "email": "ana@example.com"})
-        self.assertEqual(parcel_from_text(""), {})
-
     def test_demo_orders(self):
-        found = {o["name"]: codes(order_problems(o) + parcel_problems(parcel_from_order(o)))
+        found = {o["name"]: codes(order_problems(o) + parcel_problems(parcel_from_order(o, 300)))
                  for o in DemoShopify().orders()[0]}
         self.assertEqual(found, {"#1001": [], "#1002": [], "#1003": [], "#1004": ["province_mismatch"],
                                  "#1005": ["missing"], "#1006": ["customs"], "#1007": []})
+
+    def test_weight(self):
+        order = DemoShopify().order("1002")
+        self.assertEqual(parcel_from_order(order, 300)["grams"], 600)
+        self.assertEqual(codes(parcel_problems(parcel_from_order(order))), ["weight"])
+        self.assertEqual(parcel_from_order(DemoShopify().order("1001"), 300)["grams"], 450)
 
     def test_parcel_problems(self):
         good = parcel_from_order(DemoShopify().order("1001"))
@@ -103,7 +100,7 @@ class ShippingTest(unittest.TestCase):
 
     def ship(self, order_id="1001", **changes):
         order = self.shopify.order(order_id)
-        return ship(order_id, {**parcel_from_order(order), **changes}, order["updatedAt"], True,
+        return ship(order_id, {**parcel_from_order(order, 300), **changes}, order["updatedAt"], True,
                     self.shopify, self.correos, self.store)
 
     def fails(self, code, *args, **changes):
@@ -115,7 +112,7 @@ class ShippingTest(unittest.TestCase):
         self.assertEqual(self.ship()["state"], "done")
         self.assertEqual(self.ship()["code"], CODE)
         self.correos.register.assert_called_once()
-        self.assertEqual(self.shopify.order("1001")["fulfillments"], [{"trackingInfo": [{"number": CODE}]}])
+        self.assertEqual(self.shopify.order("1001")["fulfillments"], [{"status": "SUCCESS", "trackingInfo": [{"number": CODE}]}])
 
     def test_no_answer_never_repeats(self):
         for answer in (TimeoutError(), KeyError("shipments"), Stop("unexpected"), "bad"):
@@ -194,19 +191,30 @@ class ServicesTest(unittest.TestCase):
             with self.subTest(status), mock.patch.object(correos, "post", return_value=(status, body)):
                 self.assertRaises(expected, client.register, "1001", parcel)
 
-    def test_shopify_hides_the_address(self):
-        order = {**DemoShopify().order("1001"), "shippingAddress": None, "email": None}
-        body = {"data": {"order": order}, "errors": [{"message": "This app is not approved to use the address field."}]}
-        client = shopify.Shopify(SETTINGS)
-        client.expires = float("inf")
-        with mock.patch.object(shopify, "post", return_value=(200, body)):
-            found = client.order("1001")
-        self.assertTrue(found["addressHidden"])
-        self.assertEqual(order_problems(found), [])
-        self.assertIn("missing", codes(parcel_problems(parcel_from_order(found))))
-        for status, body in ((503, "down"), (503, {"errors": ["down"]}), (200, {"errors": [{"message": "Throttled"}]})):
-            with mock.patch.object(shopify, "post", return_value=(status, body)), self.assertRaises(Stop):
+    def test_shopify_tool(self):
+        client = shopify.Shopify("shopify", "example.myshopify.com")
+        order = DemoShopify().order("1001")
+
+        def answer(code, output="", error=""):
+            return mock.patch.object(shopify.subprocess, "run", return_value=subprocess.CompletedProcess([], code, output, error))
+
+        with answer(0, json.dumps({"data": {"order": order}})) as run:
+            self.assertEqual(client.order("1001"), order)
+        self.assertNotIn("--allow-mutations", run.call_args.args[0])
+        done = {"data": {"fulfillmentCreate": {"fulfillment": {"id": "x"}, "userErrors": []}}}
+        with answer(0, json.dumps(done)) as run:
+            client.add_tracking(order, order["fulfillmentOrders"]["nodes"][0]["id"], CODE, True)
+            self.assertIn("--allow-mutations", run.call_args.args[0])
+            run.reset_mock()
+            client.add_tracking({**order, "fulfillments": [{"status": "SUCCESS", "trackingInfo": [{"number": CODE}]}]}, "x", CODE, True)
+            run.assert_not_called()
+        for result, expected in (((1, "", '{"error":{"nextSteps":["Run shopify store auth"]}}'), "shopify_login"),
+                                 ((1, "", '{"error":{"message":"down"}}'), "shopify_failed"),
+                                 ((0, "not json"), "shopify_failed"), ((0, '{"data":{"order":null}}'), "shopify_failed"),
+                                 ((0, '{"data":null,"errors":[{}]}'), "shopify_failed")):
+            with self.subTest(result), answer(*result), self.assertRaises(Stop) as caught:
                 client.order("1001")
+            self.assertEqual(caught.exception.code, expected)
 
     def test_demo_label_is_a_pdf(self):
         client = DemoCorreos()
@@ -239,7 +247,7 @@ class DeskTest(unittest.TestCase):
 
     def test_only_its_own_page_can_ask(self):
         self.assertEqual(self.ask("GET", "/api/orders", self.good)[0], 200)
-        self.assertEqual(self.ask("POST", "/api/paste", self.good, {"text": "x"})[0], 200)
+        self.assertEqual(self.ask("POST", "/api/check", self.good, {"id": "1001"})[0], 200)
         for change in ({"Host": "evil.example"}, {"Origin": "http://evil.example"}, {"X-Desk-Key": "wrong"}):
             with self.subTest(change):
                 self.assertEqual(self.ask("POST", "/api/ship", {**self.good, **change}, {"id": "1001"})[0], 403)

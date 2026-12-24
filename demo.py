@@ -18,7 +18,7 @@ class DemoShopify:
         ]
         products = [
             ("Taza de cerámica", "Azul", 1, 450),
-            ("Cuaderno de dibujo", "A5", 2, 600),
+            ("Cuaderno de dibujo", "A5", 2, 0),
             ("Cuenco de cerámica", "Arena", 1, 550),
             ("Agenda semanal", "Verde", 1, 320),
             ("Juego de postales", "Flores", 2, 180),
@@ -83,7 +83,7 @@ class DemoShopify:
         order_id = order["id"].rsplit("/", 1)[-1]
         stored = self._orders[order_id]
         stored["displayFulfillmentStatus"] = "FULFILLED"
-        stored["fulfillments"].append({"trackingInfo": [{"number": code}]})
+        stored["fulfillments"].append({"status": "SUCCESS", "trackingInfo": [{"number": code}]})
 
 
 class DemoCorreos:

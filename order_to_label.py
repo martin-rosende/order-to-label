@@ -8,6 +8,8 @@
 import getpass
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import webbrowser
@@ -16,9 +18,9 @@ from pathlib import Path
 from correos import Correos
 from demo import DemoCorreos, DemoShopify
 from desk import PORT, Desk, open_server
-from net import NETWORK_ERRORS, Stop
+from net import Stop
 from shipping import Store
-from shopify import SCOPES, Shopify
+from shopify import Shopify, find_cli
 
 # Outside the project folder, so keys and labels can never end up in git.
 HOME = Path.home() / ".order-to-label"
@@ -27,8 +29,7 @@ KEYS = HOME / ".env"
 # name, question, pattern for a valid answer
 QUESTIONS = (
     ("SHOPIFY_STORE", "Shop address, like my-shop.myshopify.com", r"[a-z0-9][a-z0-9-]*\.myshopify\.com"),
-    ("SHOPIFY_CLIENT_ID", "Shopify app client ID", r"\S+"),
-    ("SHOPIFY_CLIENT_SECRET", "Shopify app client secret", r"\S+"),
+    ("ITEM_GRAMS", "Usual weight of one item in grams, for orders with no weight in Shopify", r"[1-9]\d{0,4}"),
     ("CORREOS_CLIENT_ID", "Correos ID client ID (login)", r"\S+"),
     ("CORREOS_CLIENT_SECRET", "Correos ID client secret (login)", r"\S+"),
     ("CORREOS_PORTAL_CLIENT_ID", "Correos developer portal client ID (API)", r"\S+"),
@@ -80,22 +81,39 @@ def setup():
             print("  That does not look right. Try again.")
         settings[name] = answer
         save_settings(settings)
-    print()
-    test_logins(settings)
-
-
-def test_logins(settings):
-    """Log in to both services. This reads no orders and creates nothing."""
-    try:
-        missing = set(SCOPES) - set(Shopify(settings).login())
-        print("Shopify: OK" if not missing else f"Shopify: the app needs these scopes: {', '.join(sorted(missing))}")
-    except (Stop, *NETWORK_ERRORS):
-        print("Shopify: login failed. Check the shop address, client ID and secret, and that the app is installed.")
     try:
         Correos(settings).login()
-        print("Correos: login OK. The portal keys and contract are only used by the first real shipment.")
+        print("\nCorreos: login OK. The portal keys and contract are only used by the first real shipment.")
     except Stop as stop:
-        print(f"Correos: login failed ({stop.detail}). Check the Correos ID client ID and secret.")
+        print(f"\nCorreos: login failed ({stop.detail}). Check the Correos ID client ID and secret.")
+    connect_shopify(settings["SHOPIFY_STORE"])
+    print("Shopify: OK. Open the desk with: python3 order_to_label.py")
+
+
+def connect_shopify(store):
+    """Return a working connection. Installs Shopify's tool or opens the login if needed."""
+    cli = find_cli(HOME)
+    if not cli:
+        npm = shutil.which("npm")
+        if not npm:
+            sys.exit("Shopify's tool needs Node.js. Install it from https://nodejs.org and run this again.")
+        if input("Shopify's official tool is missing. Install it now? [y/n] ").strip().lower() not in ("y", "yes", "s", "si", "sí"):
+            sys.exit("It is needed to read your orders.")
+        HOME.mkdir(mode=0o700, exist_ok=True)
+        subprocess.run([npm, "install", "--prefix", str(HOME), "@shopify/cli@5"])
+        cli = find_cli(HOME) or sys.exit("The install failed.")
+    shopify = Shopify(cli, store)
+    try:
+        shopify.orders()
+    except Stop:
+        print("Approve the access in your browser.")
+        if not shopify.login():
+            sys.exit("Shopify login was not finished. Run this again.")
+        try:
+            shopify.orders()
+        except Stop as stop:
+            sys.exit(f"Shopify did not answer: {stop.detail or stop.code}")
+    return shopify
 
 
 def main():
@@ -104,7 +122,7 @@ def main():
         return setup()
     if arguments == ["--demo"]:
         with tempfile.TemporaryDirectory() as folder:
-            return run(Desk(DemoShopify(), DemoCorreos(), Store(Path(folder) / "demo"), True, "demo"))
+            return run(Desk(DemoShopify(), DemoCorreos(), Store(Path(folder) / "demo"), True, "demo", 300))
     if arguments:
         sys.exit(__doc__)
     settings = load_settings()
@@ -112,7 +130,8 @@ def main():
         sys.exit("Some settings are missing. Run: python3 order_to_label.py setup\n"
                  "Or try it with made-up orders: python3 order_to_label.py --demo")
     shop = settings["SHOPIFY_STORE"].split(".")[0]
-    run(Desk(Shopify(settings), Correos(settings), Store(HOME / "shipments" / shop), False, shop))
+    shopify = connect_shopify(settings["SHOPIFY_STORE"])
+    run(Desk(shopify, Correos(settings), Store(HOME / "shipments" / shop), False, shop, int(settings["ITEM_GRAMS"])))
 
 
 def run(desk):
