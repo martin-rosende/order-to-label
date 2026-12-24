@@ -7,11 +7,12 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04 # Newer images have no Python 3.9.
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
+        system: [ubuntu-24.04, windows-2025] # Newer Ubuntu images have no Python 3.9.
         python: ["3.9", "3.13"] # The README promises 3.9 or newer.
     steps:
       - uses: actions/checkout@v7
