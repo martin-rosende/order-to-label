@@ -98,7 +98,7 @@ dialog h2 { font-size:22px; margin-bottom:12px; } dialog p,dialog li { margin-bo
 const KEY = "__KEY__";
 const T = {
   es: {
-    demo: "Demo: nada es real", refresh: "Actualizar", other: "English", loading: "Cargando pedidos…",
+    demo: "Demo: nada es real", refresh: "Actualizar", connect: "Conectar Shopify", other: "English", loading: "Cargando pedidos…",
     count: n => n === 1 ? "1 pedido por enviar" : `${n} pedidos por enviar`, empty: "Todo enviado. No queda ningún pedido.",
     all: n => `Crear las ${n} etiquetas listas`, ready: "Listo para enviar", fix: n => n === 1 ? "1 cosa que revisar" : `${n} cosas que revisar`,
     more: "Solo se ven los 50 pedidos más antiguos. Envía estos y actualiza.", today: "Enviados en las últimas 24 h", open: "Abrir etiqueta",
@@ -121,10 +121,10 @@ const T = {
       no_address: "El pedido no tiene dirección de envío", many_locations: "El pedido sale de varios almacenes", pickup: "El cliente recoge el pedido o es entrega local" },
     e: { no_answer: "Correos no confirmó el envío. No lo repitas: sigue los pasos de abajo.", rejected: "Correos rechazó los datos y no creó el envío.", order_changed: "El pedido ha cambiado en Shopify. Pulsa Actualizar y revísalo.",
       has_problems: "El pedido todavía tiene algo que corregir. Pulsa Actualizar.", label_failed: "El envío existe, pero no llegó la etiqueta. Pulsa Terminar.", tracking_failed: "La etiqueta está guardada, pero Shopify no aceptó el seguimiento.",
-      login_failed: "Correos no aceptó las claves. Revísalas con setup.", shopify_login: "La sesión de Shopify ha caducado. Cierra el programa y ábrelo otra vez.", shopify_failed: "Shopify no respondió bien. Prueba a actualizar.", busy: "Este pedido ya ha cambiado. Pulsa Actualizar.", bad_code: "Ese código no es válido o ya es de otro pedido. Cópialo entero desde Correos.", too_soon: "Correos aún podría terminar el envío. Espera 10 minutos y búscalo otra vez.",
+      login_failed: "Correos no aceptó las claves. Revísalas con setup.", shopify_login: "La sesión de Shopify ha caducado.", shopify_failed: "Shopify no respondió bien. Prueba a actualizar.", busy: "Este pedido ya ha cambiado. Pulsa Actualizar.", bad_code: "Ese código no es válido o ya es de otro pedido. Cópialo entero desde Correos.", too_soon: "Correos aún podría terminar el envío. Espera 10 minutos y búscalo otra vez.",
       offline: "El programa se ha cerrado. Ábrelo otra vez desde el terminal.", other: "Algo ha fallado. Pulsa Actualizar." } },
   en: {
-    demo: "Demo: nothing is real", refresh: "Refresh", other: "Español", loading: "Loading orders…",
+    demo: "Demo: nothing is real", refresh: "Refresh", connect: "Connect Shopify", other: "Español", loading: "Loading orders…",
     count: n => n === 1 ? "1 order to ship" : `${n} orders to ship`, empty: "All shipped. No orders left.",
     all: n => `Create the ${n} ready labels`, ready: "Ready to ship", fix: n => n === 1 ? "1 thing to check" : `${n} things to check`,
     more: "Only the 50 oldest orders are shown. Ship these, then refresh.", today: "Shipped in the last 24 h", open: "Open label",
@@ -147,7 +147,7 @@ const T = {
       no_address: "The order has no shipping address", many_locations: "The order ships from more than one location", pickup: "The order is a pickup or a local delivery" },
     e: { no_answer: "Correos did not confirm the shipment. Do not repeat it: follow the steps below.", rejected: "Correos rejected the data and did not create the shipment.", order_changed: "The order changed in Shopify. Press Refresh and check it.",
       has_problems: "The order still needs a fix. Press Refresh.", label_failed: "The shipment exists, but the label did not arrive. Press Finish.", tracking_failed: "The label is saved, but Shopify did not accept the tracking code.",
-      login_failed: "Correos did not accept the keys. Check them with setup.", shopify_login: "The Shopify session has expired. Close the program and open it again.", shopify_failed: "Shopify did not answer well. Try to refresh.", busy: "This order has already changed. Press Refresh.", bad_code: "That code is not valid, or another order has it. Copy all of it from Correos.", too_soon: "Correos may still finish the shipment. Wait 10 minutes and look again.",
+      login_failed: "Correos did not accept the keys. Check them with setup.", shopify_login: "The Shopify session has expired.", shopify_failed: "Shopify did not answer well. Try to refresh.", busy: "This order has already changed. Press Refresh.", bad_code: "That code is not valid, or another order has it. Copy all of it from Correos.", too_soon: "Correos may still finish the shipment. Wait 10 minutes and look again.",
       offline: "The program is closed. Open it again from the terminal.", other: "Something failed. Press Refresh." } } };
 
 let lang = localStorage.getItem("language") === "en" ? "en" : "es", t = T[lang];
@@ -176,10 +176,18 @@ async function api(path, body) {
   if (!answer.ok) throw result;
   return result;
 }
-const say = failure => $("say").replaceChildren(...(failure ? [el("p", {}, (t.e[failure.error] || t.e.other) + (failure.detail && failure.error !== "no_answer" || /[A-Z0-9]{10}/.test(failure.detail) ? ` (${failure.detail})` : ""))] : []));
+const say = failure => failure?.error === "shopify_login" ? $("say").replaceChildren(el("p", {}, t.e.shopify_login, " ", button(t.connect, connect, "", busy))) : $("say").replaceChildren(...(failure ? [el("p", {}, (t.e[failure.error] || t.e.other) + (failure.detail && failure.error !== "no_answer" || /[A-Z0-9]{10}/.test(failure.detail) ? ` (${failure.detail})` : ""))] : []));
 const explain = p => { const text = t.p[p.code] || p.code; return typeof text === "function" ? text(p.field ? t[p.field] : "", p.detail) : text; };
 const isReady = order => !order.record && !order.checking && !order.problems.length;
 const person = order => `${order.parcel.name} ${order.parcel.lastName}`.trim();
+
+async function connect() {
+  busy = true; draw(); say({ error: "shopify_login" });
+  let failure = null;
+  try { await api("/api/connect", {}); } catch (problem) { failure = problem; }
+  busy = false; draw(); say(failure);
+  if (!failure) load();
+}
 
 async function load() {
   if (busy) return;

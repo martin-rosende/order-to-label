@@ -29,6 +29,7 @@ LIST = """query { orders(first: 50, sortKey: CREATED_AT,
 ONE = "query($id: ID!) { order(id: $id) { %s } }" % ORDER
 FULFILL = """mutation($fulfillment: FulfillmentInput!) { fulfillmentCreate(fulfillment: $fulfillment) {
   fulfillment { id } userErrors { message } } }"""
+SHOP = "query { shop { name email billingAddress { company address1 city zip phone } } }"
 TRACKING_PAGE = "https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number="
 
 
@@ -44,7 +45,14 @@ class Shopify:
 
     def login(self):
         """Open the browser so the shop owner can approve access. Returns True if they did."""
-        return subprocess.run([self.cli, "store", "auth", "--store", self.store, "--scopes", SCOPES]).returncode == 0
+        try:
+            return subprocess.run([self.cli, "store", "auth", "--store", self.store, "--scopes", SCOPES],
+                                  timeout=600).returncode == 0
+        except subprocess.TimeoutExpired:
+            return False
+
+    def shop(self):
+        return self.ask(SHOP)["shop"]
 
     def ask(self, query, variables=None):
         try:

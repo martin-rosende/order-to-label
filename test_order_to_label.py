@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import correos
+import setup
 import shopify
 from address import PROVINCES, order_problems, parcel_from_order, parcel_problems, split_street
 from demo import DemoCorreos, DemoShopify
@@ -276,6 +277,51 @@ class DeskTest(unittest.TestCase):
     def test_a_second_copy_cannot_start(self):
         with self.assertRaises(OSError):
             open_server(self.desk)
+
+
+class SetupTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name) / "home"
+        self.done = mock.Mock()
+
+    def test_find_shop(self):
+        for text in ("my-shop.myshopify.com", "https://My-Shop.myshopify.com/admin", "admin.shopify.com/store/my-shop/orders"):
+            self.assertEqual(setup.find_shop(text), "my-shop.myshopify.com")
+        page = mock.MagicMock()
+        page.__enter__.return_value.read.return_value = b'<script>Shopify.shop = "my-shop.myshopify.com";</script>'
+        with mock.patch.object(setup.urllib.request, "urlopen", return_value=page) as get:
+            self.assertEqual(setup.find_shop("www.example.es"), "my-shop.myshopify.com")
+            self.assertEqual(get.call_args.args[0].full_url, "https://www.example.es/")
+            page.__enter__.return_value.read.return_value = b"another page"
+            for text in ("www.example.es", "", "my shop", "a@b.es"):
+                self.assertRaises(Stop, setup.find_shop, text)
+
+    def test_two_steps(self):
+        page = setup.Setup(self.home, self.done)
+        client = mock.Mock()
+        client.login.side_effect = [False, True]
+        client.shop.return_value = {"name": "Shop", "email": "shop@example.com", "billingAddress": {
+            "company": None, "address1": "Calle Inventada 1", "city": "Madrid", "zip": "28001", "phone": "+34 600 000 000"}}
+        with mock.patch.object(setup, "Shopify", return_value=client), mock.patch.object(setup, "find_cli", return_value="x"), \
+                mock.patch.object(setup.Correos, "login") as login:
+            self.assertRaises(Stop, page.shop, {"shop": "my-shop.myshopify.com"})
+            state = page.shop({"shop": "my-shop.myshopify.com"})
+            self.assertEqual((state["values"]["SENDER_STREET"], state["values"]["SENDER_PHONE"]), ("Calle Inventada", "600000000"))
+            self.assertIn("CORREOS_CLIENT_SECRET", page.save({"ITEM_GRAMS": "300"})["wrong"])
+            self.done.assert_not_called()
+            keys = {name: value for name, value in SETTINGS.items() if name.startswith("CORREOS")}
+            login.side_effect = Stop("login_failed")
+            self.assertRaises(Stop, page.save, keys)
+            self.done.assert_not_called()
+            login.side_effect = None
+            self.assertEqual(page.save({}), {"wrong": []})
+        self.done.assert_called_once()
+        self.assertEqual((self.home / ".env").stat().st_mode & 0o077, 0)
+        again = setup.Setup(self.home, self.done).state(None)
+        self.assertIn("CORREOS_CLIENT_SECRET", again["saved"])
+        self.assertNotIn("CORREOS_CLIENT_SECRET", again["values"])
 
 
 if __name__ == "__main__":
